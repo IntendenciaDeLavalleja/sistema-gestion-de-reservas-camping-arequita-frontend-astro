@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { Star, ExternalLink } from 'lucide-react';
 import { useStore } from '@nanostores/react';
@@ -7,7 +6,7 @@ import { $language } from '../stores/language';
 const GOOGLE_REVIEWS_URL = 'https://www.google.com.uy/travel/hotels/entity/ChoIgYGJy9nv-76vARoNL2cvMTFiN2hsZ21yMRAB/reviews';
 
 export default function GoogleReviewsBadge() {
-  const lang = useStore($language);
+  const lang = useStore($language, { ssr: 'initial' });
 
   const linkLabel =
     lang === 'en'
@@ -33,9 +32,9 @@ export default function GoogleReviewsBadge() {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ delay: 0.1, duration: 0.5 }}
-      className="bg-base-200/50 rounded-2xl px-6 py-5 border border-base-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+      className="camp-card flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between"
     >
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5].map((star) => (
             <Star
@@ -51,10 +50,10 @@ export default function GoogleReviewsBadge() {
         href={GOOGLE_REVIEWS_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="btn btn-outline btn-sm gap-2"
+        className="camp-action camp-section-link"
       >
         {linkLabel}
-        <ExternalLink className="w-4 h-4" />
+        <ExternalLink className="size-4" aria-hidden="true" />
       </a>
     </motion.div>
   );

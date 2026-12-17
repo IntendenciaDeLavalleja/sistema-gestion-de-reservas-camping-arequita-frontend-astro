@@ -1,10 +1,13 @@
 ---
 import { ClientRouter } from 'astro:transitions';
+import { getImage } from 'astro:assets';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { Toaster } from 'react-hot-toast';
 import SEO from './seo/SEO.astro';
+import brandLogo from '../img/Logo.webp';
 import '../styles/global.css';
+import '../styles/rental.css';
 
 interface Props {
 	title?: string;
@@ -14,77 +17,48 @@ interface Props {
 }
 
 const { 
-	title = "Camping Arequita | Lavalleja, Uruguay",
+	title,
 	description,
 	keywords,
 	image
 } = Astro.props;
+
+const pathname = Astro.url.pathname.replace(/\/$/, '') || '/';
+const logo = await getImage({ src: brandLogo, width: 96, format: 'webp' });
 ---
 
 <!doctype html>
 <html lang="es" data-theme="emerald">
 	<head>
 		<SEO title={title} description={description} keywords={keywords} image={image} />
+		<script is:inline>
+			try {
+				if (localStorage.getItem('camping-theme') === 'forest') {
+					document.documentElement.dataset.theme = 'forest';
+				}
+			} catch {}
+		</script>
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link href="https://fonts.googleapis.com/css2?family=Calistoga&family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&family=Playfair+Display:ital,wght@0,600;1,600&display=swap" rel="stylesheet" />
 		<ClientRouter />
+		<script>
+			document.addEventListener('astro:before-swap', (event) => {
+				const incoming = event.newDocument.documentElement;
+				incoming.dataset.theme = document.documentElement.dataset.theme;
+				incoming.lang = document.documentElement.lang;
+			});
+		</script>
 	</head>
-	<body class="min-h-screen flex flex-col bg-base-100 font-sans antialiased">
-		<Navbar client:load />
+	<body class="min-h-screen flex flex-col antialiased">
+		<Navbar client:load transition:persist="site-navbar" pathname={pathname} logoSrc={logo.src} />
 		
-		<main class="grow">
+		<main id="main-content" class="camp-main grow" tabindex="-1">
 			<slot />
 		</main>
 
-		<Footer client:load />
+		<Footer client:load logoSrc={logo.src} />
 		
 		<Toaster client:load position="bottom-right" />
 	</body>
 </html>
-
-<style is:global>
-	body {
-		font-family: 'Inter', system-ui, sans-serif;
-	}
-	
-	h1, h2, h3, h4, h5, h6 {
-		font-family: 'Inter', system-ui, sans-serif;
-	}
-
-	/* Smooth scrolling */
-	html {
-		scroll-behavior: smooth;
-	}
-
-	/* Custom scrollbar */
-	::-webkit-scrollbar {
-		width: 8px;
-	}
-	::-webkit-scrollbar-track {
-		background: transparent;
-	}
-	::-webkit-scrollbar-thumb {
-		background: oklch(var(--p) / 0.3);
-		border-radius: 10px;
-	}
-	::-webkit-scrollbar-thumb:hover {
-		background: oklch(var(--p) / 0.5);
-	}
-
-	/* View Transition animations */
-	::view-transition-old(root) {
-		animation: fade-out 0.3s ease-in-out;
-	}
-	::view-transition-new(root) {
-		animation: fade-in 0.3s ease-in-out;
-	}
-	@keyframes fade-out {
-		from { opacity: 1; }
-		to { opacity: 0; }
-	}
-	@keyframes fade-in {
-		from { opacity: 0; }
-		to { opacity: 1; }
-	}
-</style>

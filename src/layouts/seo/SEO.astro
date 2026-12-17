@@ -15,7 +15,7 @@ const {
   title = "Camping Arequita | Disfruta la Naturaleza en Lavalleja, Uruguay",
   description = "Descubre el Camping Arequita en Lavalleja, Uruguay. Reserva cabañas exclusivas, espacios para motorhome y parcelas para acampar con todos los servicios. Disfruta de piscinas, parrilleros, y más en plena naturaleza.",
   keywords = "camping, arequita, minas, lavalleja, uruguay, cerro arequita, cabañas, motorhome, parcelas para acampar, piscinas, turismo, naturaleza, reserva, vacaciones, aire libre, ecoturismo",
-  image = "/og-image.webp", // Hemos movido la imagen webp a public/og-image.webp
+  image = "/og-image.webp",
   canonicalURL = Astro.url.href,
 } = Astro.props;
 
@@ -29,18 +29,11 @@ const schema = {
   "image": new URL(image, Astro.url).toString(),
   "description": description,
   "url": canonicalURL,
-  "telephone": "+598 4442 8056", // Teléfono de ejemplo (ajustar si es necesario)
   "address": {
     "@type": "PostalAddress",
-    "streetAddress": "Ruta 12 km 10", // Dirección de ejemplo (ajustar)
     "addressLocality": "Minas",
     "addressRegion": "Lavalleja",
     "addressCountry": "UY"
-  },
-  "geo": {
-    "@type": "GeoCoordinates",
-    "latitude": -34.2936, // Coordenadas aproximadas
-    "longitude": -55.2754
   },
   "priceRange": "$$",
   "amenityFeature": [
@@ -72,7 +65,7 @@ const schema = {
 <!-- Open Graph / Facebook -->
 <!-- Ayuda a controlar cómo se muestra el enlace cuando se comparte en FB o WhatsApp -->
 <meta property="og:type" content="website" />
-<meta property="og:url" content={Astro.url} />
+<meta property="og:url" content={canonicalURL} />
 <meta property="og:title" content={formattedTitle} />
 <meta property="og:description" content={description} />
 <meta property="og:image" content={new URL(image, Astro.url)} />
@@ -80,7 +73,7 @@ const schema = {
 <!-- Twitter -->
 <!-- Ayuda a controlar cómo se muestra el enlace en Twitter -->
 <meta property="twitter:card" content="summary_large_image" />
-<meta property="twitter:url" content={Astro.url} />
+<meta property="twitter:url" content={canonicalURL} />
 <meta property="twitter:title" content={formattedTitle} />
 <meta property="twitter:description" content={description} />
 <meta property="twitter:image" content={new URL(image, Astro.url)} />
@@ -94,4 +87,4 @@ const schema = {
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 
 <!-- Structured Data / JSON-LD -->
-<script type="application/ld+json" set:html={JSON.stringify(schema)} />
+<script type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, "\\u003c")} />

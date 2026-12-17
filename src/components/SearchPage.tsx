@@ -1,44 +1,93 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useId, useRef } from 'react';
 import { useStore } from '@nanostores/react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { CalendarDays, Search, SlidersHorizontal, X } from 'lucide-react';
 import { $language } from '../stores/language';
 import { t } from '../i18n/translations';
 import type { AccommodationType } from '../data/accommodations';
 import type { Accommodation } from '../data/accommodations';
-import { fetchServices } from '../lib/campingApi';
+import { watchAvailability, fetchServices, type ServiceAvailability } from '../lib/campingApi';
+import { campingToday, countNights, EMPTY_STAY, formatDay, MAX_STAY_NIGHTS, validDay, type StayDates } from '../lib/rentalDates';
+import { rentalCopy } from '../i18n/rental';
 import AccommodationCard from './AccommodationCard';
+import StayCalendar from './StayCalendar';
 
-interface Props {
-  initialQuery?: string;
-}
-
-export default function SearchPage({ initialQuery = '' }: Props) {
-  const lang = useStore($language);
-  const [query, setQuery] = useState(initialQuery);
+export default function SearchPage() {
+  const lang = useStore($language, { ssr: 'initial' });
+  const copy = rentalCopy[lang];
+  const datesDialog = useRef<HTMLDialogElement>(null);
+  const datesTitle = useId();
+  const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<AccommodationType | 'all'>('all');
   const [sortBy, setSortBy] = useState<'price-low' | 'price-high'>('price-low');
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000]);
+  const [priceLimit, setPriceLimit] = useState<number>();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [services, setServices] = useState<Accommodation[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [catalogRetry, setCatalogRetry] = useState(0);
+  const maxPrice = Math.max(10000, ...services.map(item => Math.ceil(item.price / 100) * 100));
+  const priceRange = useMemo(() => [0, priceLimit ?? maxPrice], [maxPrice, priceLimit]);
+  const [dates, setDates] = useState<StayDates>(EMPTY_STAY);
+  const [draftDates, setDraftDates] = useState<StayDates>(EMPTY_STAY);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [availability, setAvailability] = useState<{ key: string; results?: ServiceAvailability[] }>();
+  const [availabilityRetry, setAvailabilityRetry] = useState(0);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setQuery(params.get('q') ?? '');
+    const start = params.get('start_date') ?? '';
+    const end = params.get('end_date') ?? '';
+    if (validDay(start) && validDay(end) && start >= campingToday() && end > start && countNights(start, end) <= MAX_STAY_NIGHTS) {
+      setDates({ start, end });
+    }
+  }, []);
+
+  const availabilityKey = dates.start + '/' + dates.end + '/' + lang + '/' + availabilityRetry;
+  const openSlots = availability?.key === availabilityKey ? availability : undefined;
+
+  useEffect(() => {
+    if (!dates.end) return;
+    return watchAvailability(dates, { lang },
+      results => setAvailability({ key: availabilityKey, results }),
+      () => setAvailability({ key: availabilityKey }),
+    );
+  }, [availabilityKey, dates, lang]);
+
+  function applyDates(selection: StayDates) {
+    setDates(selection);
+    const url = new URL(window.location.href);
+    if (selection.end) {
+      url.searchParams.set('start_date', selection.start);
+      url.searchParams.set('end_date', selection.end);
+    } else {
+      url.searchParams.delete('start_date');
+      url.searchParams.delete('end_date');
+    }
+    window.history.replaceState(window.history.state, '', url);
+    datesDialog.current?.close();
+  }
 
   useEffect(() => {
     let mounted = true;
+    setCatalogStatus('loading');
     fetchServices(lang)
       .then((apiServices) => {
         if (!mounted) return;
         setServices(apiServices);
+        setCatalogStatus('loaded');
       })
       .catch(() => {
         if (mounted) {
           setServices([]);
+          setCatalogStatus('failed');
         }
       });
 
     return () => {
       mounted = false;
     };
-  }, [lang]);
+  }, [lang, catalogRetry]);
 
   const types: { value: AccommodationType | 'all'; label: string }[] = [
     { value: 'all', label: t('acc_all_types', lang) },
@@ -52,7 +101,7 @@ export default function SearchPage({ initialQuery = '' }: Props) {
 
     // Text search
     if (query.trim()) {
-      const q = query.toLowerCase();
+      const q = query.trim().toLowerCase();
       results = results.filter(
         (a) =>
           a.name.toLowerCase().includes(q) ||
@@ -69,6 +118,14 @@ export default function SearchPage({ initialQuery = '' }: Props) {
     // Price range
     results = results.filter((a) => a.price >= priceRange[0] && a.price <= priceRange[1]);
 
+    if (dates.end) {
+      const units = new Map(openSlots?.results?.map((service) => [String(service.service_id), service.available_units]));
+      results = results.flatMap((service) => {
+        const available = units.get(String(service.id)) ?? 0;
+        return available > 0 ? [{ ...service, available }] : [];
+      });
+    }
+
     // Sort
     switch (sortBy) {
       case 'price-low':
@@ -80,48 +137,53 @@ export default function SearchPage({ initialQuery = '' }: Props) {
     }
 
     return results;
-  }, [query, typeFilter, sortBy, priceRange, lang, services]);
+  }, [query, typeFilter, sortBy, priceRange, services, dates.end, openSlots]);
+
+  const formatSearchDay = (day: string) => formatDay(day, lang, { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
-    <div className="min-h-screen pt-24 pb-16">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="camp-section min-h-[70svh]">
+      <div className="camp-shell">
         {/* Header */}
-        <motion.div
+        <motion.header
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="mb-10"
+          className="camp-section-header"
         >
-          <h1 className="text-4xl sm:text-5xl font-bold text-base-content mb-4">
-            {t('search_title', lang)}
-          </h1>
-          {initialQuery && (
-            <p className="text-base-content/60 text-lg">
-              {t('search_results_for', lang)}: <span className="font-semibold text-primary">"{initialQuery}"</span>
-            </p>
-          )}
-        </motion.div>
+          <div>
+            <h1 className="camp-section-title">{t('search_title', lang)}</h1>
+            {query.trim() && (
+              <p className="camp-section-copy">
+                {t('search_results_for', lang)}: <span className="font-semibold text-primary">"{query.trim()}"</span>
+              </p>
+            )}
+          </div>
+        </motion.header>
 
         {/* Search + Filters Bar */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="bg-base-100 rounded-3xl shadow-lg border border-base-200 p-4 mb-8"
+          className="camp-card mb-8 p-4 sm:p-5"
         >
           {/* Search Input */}
           <div className="flex gap-3 items-center">
-            <div className="relative flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-base-content/40" />
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-(--camp-muted)" aria-hidden="true" />
               <input
                 type="text"
+                aria-label={t('nav_search_placeholder', lang)}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('nav_search_placeholder', lang)}
-                className="input input-bordered w-full pl-12 rounded-2xl h-12 bg-base-200/50 focus:ring-2 focus:ring-primary/30"
+                className="input h-12 w-full rounded-full border-(--camp-line) bg-(--camp-paper) pl-12 pr-10"
               />
               {query && (
                 <button
+                  type="button"
+                  aria-label={t('search_clear', lang)}
                   onClick={() => setQuery('')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 btn btn-ghost btn-circle btn-xs"
                 >
@@ -130,13 +192,34 @@ export default function SearchPage({ initialQuery = '' }: Props) {
               )}
             </div>
             <motion.button
+              type="button"
               whileTap={{ scale: 0.95 }}
               onClick={() => setFiltersOpen(!filtersOpen)}
-              className={`btn btn-lg rounded-2xl gap-2 ${filtersOpen ? 'btn-primary' : 'btn-ghost'}`}
+              aria-label={t('acc_filters', lang)}
+              aria-expanded={filtersOpen}
+              className={`btn h-12 shrink-0 rounded-full gap-2 ${filtersOpen ? 'btn-primary' : 'btn-outline border-(--camp-line) text-primary'}`}
             >
               <SlidersHorizontal className="w-5 h-5" />
               <span className="hidden sm:inline">{t('acc_filters', lang)}</span>
             </motion.button>
+          </div>
+
+          <div className="rental-search-row">
+            <button type="button" aria-haspopup="dialog" className="rental-text-button rental-search-trigger"
+              onClick={() => {
+                setDraftDates(dates);
+                setCalendarOpen(true);
+                datesDialog.current?.showModal();
+              }}>
+              <CalendarDays size={18} aria-hidden="true" />
+              {dates.end ? copy.change : copy.dateFilter}
+            </button>
+            {dates.end && (
+              <>
+                <span>{formatSearchDay(dates.start)} – {formatSearchDay(dates.end)}</span>
+                <button type="button" className="rental-text-button" onClick={() => applyDates(EMPTY_STAY)}>{copy.clear}</button>
+              </>
+            )}
           </div>
 
           {/* Expandable Filters */}
@@ -149,7 +232,7 @@ export default function SearchPage({ initialQuery = '' }: Props) {
                 transition={{ duration: 0.3 }}
                 className="overflow-hidden"
               >
-                <div className="pt-4 mt-4 border-t border-base-200 grid sm:grid-cols-3 gap-4">
+                <div className="pt-4 mt-4 border-t border-(--camp-line) grid sm:grid-cols-3 gap-4">
                   {/* Type Filter */}
                   <div>
                     <label className="label">
@@ -160,7 +243,8 @@ export default function SearchPage({ initialQuery = '' }: Props) {
                         <button
                           key={type.value}
                           onClick={() => setTypeFilter(type.value)}
-                          className={`btn btn-sm rounded-xl ${
+                          aria-pressed={typeFilter === type.value}
+                          className={`btn btn-sm rounded-full ${
                             typeFilter === type.value
                               ? 'btn-primary'
                               : 'btn-ghost bg-base-200'
@@ -197,10 +281,11 @@ export default function SearchPage({ initialQuery = '' }: Props) {
                     <input
                       type="range"
                       min="0"
-                      max="10000"
+                      max={maxPrice}
+                      aria-label={t('acc_price_range', lang)}
                       step="100"
                       value={priceRange[1]}
-                      onChange={(e) => setPriceRange([priceRange[0], parseInt(e.target.value)])}
+                      onChange={(e) => setPriceLimit(Number(e.target.value))}
                       className="range range-primary range-sm"
                     />
                   </div>
@@ -210,6 +295,17 @@ export default function SearchPage({ initialQuery = '' }: Props) {
           </AnimatePresence>
         </motion.div>
 
+        {catalogStatus !== 'loaded' ? (
+          <div className="rental-search-status" role="status">
+            <p>{catalogStatus === 'failed' ? copy.connection : t('loading', lang)}</p>
+            {catalogStatus === 'failed' && <button type="button" className="rental-text-button" onClick={() => setCatalogRetry(value => value + 1)}>{copy.retry}</button>}
+          </div>
+        ) : dates.end && !openSlots?.results ? (
+          <div className="rental-search-status" role="status">
+            <p>{openSlots ? copy.connection : copy.checking}</p>
+            {openSlots && <button type="button" className="rental-text-button" onClick={() => setAvailabilityRetry((value) => value + 1)}>{copy.retry}</button>}
+          </div>
+        ) : <>
         {/* Results Count */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -217,30 +313,30 @@ export default function SearchPage({ initialQuery = '' }: Props) {
           transition={{ delay: 0.3 }}
           className="mb-6 flex items-center justify-between"
         >
-          <p className="text-base-content/60">
+          <h2 className="text-(--camp-muted)">
             <span className="font-bold text-base-content text-lg">{filtered.length}</span>{' '}
             {t('acc_results', lang)}
-          </p>
+          </h2>
         </motion.div>
 
         {/* Results Grid */}
         {filtered.length > 0 ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((acc, i) => (
-              <AccommodationCard key={acc.id} accommodation={acc} index={i} />
+              <AccommodationCard key={acc.id} accommodation={acc} index={i} stayDates={dates.end ? dates : undefined} />
             ))}
           </div>
         ) : (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-center py-20"
+            className="camp-card grid justify-items-center gap-3 px-5 py-12 text-center"
           >
-            <div className="text-6xl mb-4">🏕️</div>
-            <h3 className="text-2xl font-bold text-base-content mb-2">
+            <Search size={28} className="text-primary" aria-hidden="true" />
+            <h3 className="camp-heading">
               {t('acc_no_results', lang)}
             </h3>
-            <p className="text-base-content/50">
+            <p className="text-(--camp-muted)">
               {lang === 'es'
                 ? 'Intenta con otros filtros o términos de búsqueda'
                 : lang === 'en'
@@ -251,7 +347,24 @@ export default function SearchPage({ initialQuery = '' }: Props) {
             </p>
           </motion.div>
         )}
+        </>}
       </div>
+
+      <dialog ref={datesDialog} className="rental-dialog rental-dialog-compact" aria-labelledby={datesTitle}
+        onClose={() => setCalendarOpen(false)}>
+        <header className="rental-dialog-head">
+          <h1 id={datesTitle}>{copy.dates}</h1>
+          <button type="button" className="rental-icon-button" aria-label={copy.close}
+            onClick={() => datesDialog.current?.close()}><X size={20} aria-hidden="true" /></button>
+        </header>
+        <div className="rental-dialog-content">
+          {calendarOpen && <StayCalendar dates={draftDates} onChange={setDraftDates} lang={lang} />}
+        </div>
+        <footer className="rental-dialog-actions">
+          <button type="button" className="rental-text-button" onClick={() => setDraftDates(EMPTY_STAY)} disabled={!draftDates.start}>{copy.clear}</button>
+          <button type="button" className="rental-primary" disabled={!draftDates.end} onClick={() => applyDates(draftDates)}>{copy.apply}</button>
+        </footer>
+      </dialog>
     </div>
   );
 }

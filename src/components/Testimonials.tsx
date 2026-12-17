@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '@nanostores/react';
 import { motion } from 'framer-motion';
 import { Quote } from 'lucide-react';
@@ -9,7 +9,7 @@ import { fetchTestimonials } from '../lib/campingApi';
 import GoogleReviewsBadge from './GoogleReviewsBadge';
 
 export default function Testimonials() {
-  const lang = useStore($language);
+  const lang = useStore($language, { ssr: 'initial' });
   const testimonialsLang = lang === 'zh' ? 'es' : lang;
   const [testimonials, setTestimonials] = useState<Testimonial[]>(staticTestimonials);
   const [currentPage, setCurrentPage] = useState(1);
@@ -44,33 +44,28 @@ export default function Testimonials() {
   }, [testimonialsLang, currentPage]);
 
   return (
-    <section id="testimonials" className="py-24 bg-base-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div
+    <section id="testimonials" className="camp-section" tabIndex={-1}>
+      <div className="camp-shell">
+        <motion.header
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.6 }}
-          className="text-center mb-10"
+          className="camp-section-header"
         >
-          <span className="text-primary font-semibold text-sm uppercase tracking-widest">
-            {t('rev_title', testimonialsLang)}
-          </span>
-          <h2 className="text-4xl sm:text-5xl font-bold text-base-content mt-3 mb-4">
-            {t('rev_title', testimonialsLang)}
-          </h2>
-          <p className="text-base-content/60 text-lg max-w-2xl mx-auto">
-            {t('rev_subtitle', testimonialsLang)}
-          </p>
-        </motion.div>
+          <div>
+            <h2 className="camp-section-title">{t('rev_title', testimonialsLang)}</h2>
+            <p className="camp-section-copy">{t('rev_subtitle', testimonialsLang)}</p>
+          </div>
+        </motion.header>
 
         <GoogleReviewsBadge />
 
         <div className="mt-10 mb-6 flex items-center justify-between">
-          <h3 className="text-2xl font-bold text-base-content">
+          <h3 className="camp-heading">
             {testimonialsLang === 'en' ? 'Visitor testimonials' : testimonialsLang === 'pt' ? 'Depoimentos de visitantes' : 'Testimonios de visitantes'}
           </h3>
-          <span className="text-sm text-base-content/50 font-medium">
+          <span className="text-sm text-base-content/70 font-medium">
             {totalTestimonials || testimonials.length} {t('rev_total', testimonialsLang)}
           </span>
         </div>
@@ -84,7 +79,7 @@ export default function Testimonials() {
               viewport={{ once: true, margin: '-50px' }}
               transition={{ delay: i * 0.05, duration: 0.5 }}
               whileHover={{ y: -4 }}
-              className="bg-base-100 rounded-2xl p-6 shadow-sm border border-base-200 hover:shadow-md transition-all duration-300 relative flex flex-col"
+              className="camp-card relative flex flex-col p-6 transition-shadow hover:shadow-md"
             >
               <Quote className="absolute top-4 right-4 w-6 h-6 text-primary/10" />
 

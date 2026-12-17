@@ -1,7 +1,13 @@
 {
-  "name": "",
+  "name": "portal-camping-arequita",
   "type": "module",
+  "overrides": {
+    "css-what": "8.1.0"
+  },
   "version": "0.0.1",
+  "engines": {
+    "node": "^22.23.4 || ^24.0.0 || >=26.0.0"
+  },
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
@@ -9,26 +15,26 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/react": "^4.4.2",
-    "@astrojs/sitemap": "^3.7.0",
-    "@hookform/resolvers": "^5.2.2",
-    "@nanostores/react": "^1.0.0",
-    "@tailwindcss/vite": "^4.1.18",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "astro": "^5.17.1",
-    "axios": "^1.13.5",
-    "framer-motion": "^12.34.0",
-    "lucide-react": "^0.564.0",
-    "nanostores": "^1.1.0",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "react-hook-form": "^7.71.1",
-    "react-hot-toast": "^2.6.0",
-    "tailwindcss": "^4.1.18",
-    "zod": "^3.25.76"
+    "@astrojs/react": "^7.1.9",
+    "@astrojs/sitemap": "^3.7.6",
+    "@hookform/resolvers": "^7.0.9",
+    "@nanostores/react": "^2.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "astro": "^7.4.13",
+    "axios": "^1.21.1",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.80.0",
+    "nanostores": "^1.5.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
+    "react-hot-toast": "^2.6.1",
+    "tailwindcss": "^4.3.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "daisyui": "^5.5.18"
+    "daisyui": "^5.8.2"
   }
 }

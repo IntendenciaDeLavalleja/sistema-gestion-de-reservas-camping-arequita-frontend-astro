@@ -7,6 +7,13 @@ type TranslationKeys = {
   nav_services: string;
   nav_reviews: string;
   nav_contact: string;
+  nav_primary: string;
+  nav_skip: string;
+  nav_search: string;
+  nav_language: string;
+  nav_menu: string;
+  nav_theme_dark: string;
+  nav_theme_light: string;
   nav_search_placeholder: string;
   nav_guide: string;
   hero_guide_cta: string;
@@ -16,6 +23,10 @@ type TranslationKeys = {
   hero_subtitle: string;
   hero_cta: string;
   hero_secondary_cta: string;
+  hero_image_controls: string;
+  hero_pause_images: string;
+  hero_play_images: string;
+  hero_show_image: string;
 
   // Accommodations
   acc_title: string;
@@ -33,6 +44,11 @@ type TranslationKeys = {
   acc_amenities: string;
   acc_description: string;
   acc_close: string;
+  acc_prev_photo: string;
+  acc_next_photo: string;
+  acc_full_photo: string;
+  acc_favorite: string;
+  acc_view_details: string;
   acc_no_vacancies: string;
   acc_filters: string;
   acc_type: string;
@@ -94,6 +110,7 @@ type TranslationKeys = {
   // Search
   search_title: string;
   search_results_for: string;
+  search_clear: string;
 
   // Reservations
   res_from: string;
@@ -106,7 +123,6 @@ type TranslationKeys = {
   res_confirm_email: string;
   res_notes: string;
   res_notes_placeholder: string;
-  res_pay_arrival: string;
 
   // Sentí Lavalleja (Landing Page)
   sl_seo_title: string;
@@ -127,6 +143,7 @@ type TranslationKeys = {
   sl_exp1_li3: string;
   sl_exp1_li4: string;
   sl_exp1_cta: string;
+  sl_exp1_geopark: string;
   sl_exp2_badge: string;
   sl_exp2_title: string;
   sl_exp2_p1: string;
@@ -171,6 +188,13 @@ const translations: Record<Language, TranslationKeys> = {
     nav_services: 'Servicios',
     nav_reviews: 'Opiniones',
     nav_contact: 'Contacto',
+    nav_primary: 'Navegación principal',
+    nav_skip: 'Ir al contenido',
+    nav_search: 'Buscar alojamientos',
+    nav_language: 'Idioma',
+    nav_menu: 'Menú',
+    nav_theme_dark: 'Activar tema oscuro',
+    nav_theme_light: 'Activar tema claro',
     nav_search_placeholder: 'Buscar cabañas, parcelas...',
     nav_guide: 'Guía del Entorno',
     hero_guide_cta: 'Conocé el Arequita',
@@ -179,6 +203,10 @@ const translations: Record<Language, TranslationKeys> = {
     hero_subtitle: 'Un paraíso natural en el corazón de Lavalleja. Cabañas premium, parcelas equipadas y experiencias únicas rodeados de la belleza de las sierras uruguayas.',
     hero_cta: 'Explorar Alojamientos',
     hero_secondary_cta: 'Ver Servicios',
+    hero_image_controls: 'Imágenes del camping',
+    hero_pause_images: 'Pausar las imágenes',
+    hero_play_images: 'Reproducir las imágenes',
+    hero_show_image: 'Mostrar imagen',
 
     acc_title: 'Nuestros Alojamientos',
     acc_subtitle: 'Encuentra el espacio perfecto para tu estadía en plena naturaleza',
@@ -195,6 +223,11 @@ const translations: Record<Language, TranslationKeys> = {
     acc_amenities: 'Comodidades',
     acc_description: 'Descripción',
     acc_close: 'Cerrar',
+    acc_prev_photo: 'Foto anterior',
+    acc_next_photo: 'Foto siguiente',
+    acc_full_photo: 'Ver foto completa',
+    acc_favorite: 'Favorito',
+    acc_view_details: 'Ver detalles',
     acc_no_vacancies: 'En este momento no tenemos vacantes disponibles. Nuestro sistema es on demand: solo podés reservar cuando hay lugares libres. ¡Volvé pronto y animate a asegurar tu lugar!',
     acc_filters: 'Filtros',
     acc_type: 'Tipo',
@@ -251,6 +284,7 @@ const translations: Record<Language, TranslationKeys> = {
 
     search_title: 'Buscar Alojamientos',
     search_results_for: 'Resultados para',
+    search_clear: 'Borrar búsqueda',
 
     res_from: 'Desde',
     res_to: 'Hasta',
@@ -262,13 +296,12 @@ const translations: Record<Language, TranslationKeys> = {
     res_confirm_email: 'Confirmar Email',
     res_notes: 'Notas (opcional)',
     res_notes_placeholder: 'Algún pedido o duda especial...',
-    res_pay_arrival: 'Reserva ahora y paga al ingresar',
 
     sl_seo_title: 'Sentí Lavalleja | Camping Arequita',
     sl_seo_desc: 'Descubrí el Cerro Arequita, la Laguna de los Cuervos y el Camping Municipal Arequita. Naturaleza volcánica, río, aventura y energía ancestral en el corazón de Uruguay.',
     sl_hero_badge: 'Portal de Turismo • Uruguay',
-    sl_hero_title_1: 'SENTÍ',
-    sl_hero_title_2: 'LAVALLEJA',
+    sl_hero_title_1: 'Sentí',
+    sl_hero_title_2: 'Lavalleja',
     sl_hero_tagline: 'Naturaleza volcánica. Agua que da vida. Energía ancestral.',
     sl_hero_p1: 'En el corazón del sur de América, a solo 10 km de Minas, el majestuoso Cerro Arequita se eleva como un gigante de granito volcánico. A sus pies, abrazado por el Río Santa Lucía, el Camping Arequita ofrece una experiencia que no se visita: se siente.',
     sl_hero_cta_book: 'Reservar ahora',
@@ -282,6 +315,7 @@ const translations: Record<Language, TranslationKeys> = {
     sl_exp1_li3: 'Explorar geositios con historias de millones de años',
     sl_exp1_li4: 'Vivir contemplación y astroturismo en la noche serrana',
     sl_exp1_cta: 'Explorar alojamientos',
+    sl_exp1_geopark: 'Portal del Geoparque',
     sl_exp2_badge: 'Experiencia 2',
     sl_exp2_title: 'Agua que da Vida',
     sl_exp2_p1: 'En el entorno del Parque Nacional Arequita, la naturaleza y el turismo se encuentran en armonía. A lo largo de la ribera del Río Santa Lucía, cuya naciente se ubica en Cerro Pelado, se despliega un paisaje de enorme valor ambiental, escénico y cultural. Aquí nace el agua que abastece a más de la mitad de la población del Uruguay, convirtiendo a este territorio en un espacio tan vital como memorable. En la Laguna de los Cuervos, un ensanchamiento natural del río, el paisaje se vuelve espejo y el silencio serrano invita a bajar el ritmo. En sus alrededores, diversos emprendimientos privados de alojamiento, gastronomía y actividades recreativas enriquecen la experiencia, impulsando un turismo de naturaleza auténtico, sereno y cercano. Experiencias tentativas',
@@ -306,8 +340,8 @@ const translations: Record<Language, TranslationKeys> = {
     sl_footer_location: '10 KM DE MINAS • PIE DEL CERRO AREQUITA • RÍO SANTA LUCÍA',
     sl_footer_cta: 'Reservar tu experiencia',
     sl_alt_hero: 'Bosque y Cerro al amanecer',
-    sl_alt_hiking: 'Montañas y Naturaleza',
-    sl_alt_river: 'Río y Paisaje',
+    sl_alt_hiking: 'Aves sobre un cauce entre sierras',
+    sl_alt_river: 'Dos visitantes en el río al pie de las sierras',
     sl_alt_camping: 'Parcelas de camping',
     sl_alt_cabin: 'Cabañas equipadas',
     sl_alt_pool: 'Piscinas',
@@ -323,6 +357,13 @@ const translations: Record<Language, TranslationKeys> = {
     nav_services: 'Services',
     nav_reviews: 'Testimonials',
     nav_contact: 'Contact',
+    nav_primary: 'Main navigation',
+    nav_skip: 'Skip to content',
+    nav_search: 'Search accommodations',
+    nav_language: 'Language',
+    nav_menu: 'Menu',
+    nav_theme_dark: 'Switch to dark theme',
+    nav_theme_light: 'Switch to light theme',
     nav_search_placeholder: 'Search cabins, plots...',
     nav_guide: 'Area Guide',
     hero_guide_cta: 'Discover Arequita',
@@ -331,6 +372,10 @@ const translations: Record<Language, TranslationKeys> = {
     hero_subtitle: 'A natural paradise in the heart of Lavalleja. Premium cabins, equipped plots, and unique experiences surrounded by the beauty of the Uruguayan sierras.',
     hero_cta: 'Explore Accommodations',
     hero_secondary_cta: 'View Services',
+    hero_image_controls: 'Campsite images',
+    hero_pause_images: 'Pause the images',
+    hero_play_images: 'Play the images',
+    hero_show_image: 'Show image',
 
     acc_title: 'Our Accommodations',
     acc_subtitle: 'Find the perfect space for your stay in the heart of nature',
@@ -347,6 +392,11 @@ const translations: Record<Language, TranslationKeys> = {
     acc_amenities: 'Amenities',
     acc_description: 'Description',
     acc_close: 'Close',
+    acc_prev_photo: 'Previous photo',
+    acc_next_photo: 'Next photo',
+    acc_full_photo: 'View full photo',
+    acc_favorite: 'Favorite',
+    acc_view_details: 'View details',
     acc_no_vacancies: 'No vacancies available at the moment. Our system is on demand: you can only book when spots are open. Check back soon and secure your place!',
     acc_filters: 'Filters',
     acc_type: 'Type',
@@ -403,6 +453,7 @@ const translations: Record<Language, TranslationKeys> = {
 
     search_title: 'Search Accommodations',
     search_results_for: 'Results for',
+    search_clear: 'Clear search',
 
     res_from: 'From',
     res_to: 'To',
@@ -414,33 +465,33 @@ const translations: Record<Language, TranslationKeys> = {
     res_confirm_email: 'Confirm Email',
     res_notes: 'Notes (optional)',
     res_notes_placeholder: 'Any special request...',
-    res_pay_arrival: 'Book now and pay on arrival',
 
     sl_seo_title: 'Feel Lavalleja | Camping Arequita',
     sl_seo_desc: 'Discover Cerro Arequita, Laguna de los Cuervos and Camping Municipal Arequita. Volcanic nature, river, adventure and ancestral energy in the heart of Uruguay.',
     sl_hero_badge: 'Tourism Portal • Uruguay',
-    sl_hero_title_1: 'FEEL',
-    sl_hero_title_2: 'LAVALLEJA',
+    sl_hero_title_1: 'Feel',
+    sl_hero_title_2: 'Lavalleja',
     sl_hero_tagline: 'Volcanic nature. Water that gives life. Ancestral energy.',
     sl_hero_p1: 'In the heart of South America, just 10 km from Minas, the majestic Cerro Arequita rises like a giant of volcanic granite. At its feet, embraced by the Santa Lucía River, Camping Arequita offers an experience that is not visited: it is felt.',
     sl_hero_cta_book: 'Book now',
     sl_hero_cta_explore: 'Explore experiences',
     sl_exp1_badge: 'Experience 1',
-    sl_exp1_title: 'The Ritual of the Hill',
-    sl_exp1_p1: 'Climb Cerro Arequita at dawn. The granite still holds the cold of the night. The wind speaks to you. Climb the Pico del Águila, a unique rock formation in the world that kisses the sky. The horizon opens to 360 degrees. Discover the Arequita Grotto, a mineral cave where humidity and rock create an almost sacred microcosm.',
-    sl_exp1_p2: 'This is a journey for those seeking deep connection, silence and ancestral energy.',
-    sl_exp1_li1: 'Guided climb to the hill',
-    sl_exp1_li2: 'Visit to the grotto',
-    sl_exp1_li3: 'Meditation at dawn',
-    sl_exp1_li4: 'Regional dinner under the stars',
-    sl_exp1_cta: 'Live this experience',
+    sl_exp1_title: 'Manantiales Serranos',
+    sl_exp1_p1: 'Manantiales Serranos is an invitation to experience Lavalleja through its hills, waterways and deep history. It is a unique place where nature, geology and local culture offer an authentic, peaceful and memorable experience.',
+    sl_exp1_p2: 'Listen to the water flowing through springs and waterfalls, breathe the fresh air in native woodland and take in a starry night in the hills.',
+    sl_exp1_li1: 'Take in the cliffs, valleys and ancient hills of the geopark',
+    sl_exp1_li2: 'Follow trails and country roads through caves and rocky terrain',
+    sl_exp1_li3: 'Explore geosites with a history millions of years old',
+    sl_exp1_li4: 'Go stargazing in the hills',
+    sl_exp1_cta: 'Explore accommodations',
+    sl_exp1_geopark: 'Geopark website',
     sl_exp2_badge: 'Experience 2',
     sl_exp2_title: 'Water that Gives Life',
-    sl_exp2_p1: 'The Santa Lucía River is born in these hills. Here begins the water that supplies millions. In Laguna de los Cuervos, a natural widening of the river, the landscape becomes a mirror. You can cross the lagoon by raft towards the neighboring hill while the environment vibrates in silence.',
-    sl_exp2_li1: 'Kayak or raft crossing',
-    sl_exp2_li2: 'Light hiking',
-    sl_exp2_li3: 'Highland picnic',
-    sl_exp2_li4: 'Sunset in front of the lagoon',
+    sl_exp2_p1: 'Nature and tourism come together around Arequita National Park. The Santa Lucía River rises at Cerro Pelado and flows through a landscape of environmental, scenic and cultural importance. Its waters supply more than half of Uruguay’s population. At Laguna de los Cuervos, a natural widening of the river, the still water reflects the hills and invites you to slow down. Local businesses offer accommodation, food and recreation nearby. Possible activities include:',
+    sl_exp2_li1: 'Easy walks and hikes',
+    sl_exp2_li2: 'Birdwatching and observing native plants',
+    sl_exp2_li3: 'Picnics and time by the river',
+    sl_exp2_li4: 'Photographing landscapes and sunsets in the hills',
     sl_exp2_cta: 'Discover more',
     sl_exp3_badge: 'Experience 3',
     sl_exp3_title: 'Nature with Comfort',
@@ -458,8 +509,8 @@ const translations: Record<Language, TranslationKeys> = {
     sl_footer_location: '10 KM FROM MINAS • FOOT OF CERRO AREQUITA • SANTA LUCÍA RIVER',
     sl_footer_cta: 'Book your experience',
     sl_alt_hero: 'Forest and Hill at dawn',
-    sl_alt_hiking: 'Mountains and Nature',
-    sl_alt_river: 'River and Landscape',
+    sl_alt_hiking: 'Birds flying over a stream between hills',
+    sl_alt_river: 'Two visitors in the river at the foot of the hills',
     sl_alt_camping: 'Camping plots',
     sl_alt_cabin: 'Equipped cabins',
     sl_alt_pool: 'Swimming pools',
@@ -475,6 +526,13 @@ const translations: Record<Language, TranslationKeys> = {
     nav_services: 'Serviços',
     nav_reviews: 'Depoimentos',
     nav_contact: 'Contato',
+    nav_primary: 'Navegação principal',
+    nav_skip: 'Pular para o conteúdo',
+    nav_search: 'Buscar acomodações',
+    nav_language: 'Idioma',
+    nav_menu: 'Menu',
+    nav_theme_dark: 'Ativar tema escuro',
+    nav_theme_light: 'Ativar tema claro',
     nav_guide: 'Guia do Entorno',
     hero_guide_cta: 'Conheça o Arequita',
     nav_search_placeholder: 'Buscar cabanas, parcelas...',
@@ -483,6 +541,10 @@ const translations: Record<Language, TranslationKeys> = {
     hero_subtitle: 'Um paraíso natural no coração de Lavalleja. Cabanas premium, parcelas equipadas e experiências únicas cercadas pela beleza das serras uruguaias.',
     hero_cta: 'Explorar Acomodações',
     hero_secondary_cta: 'Ver Serviços',
+    hero_image_controls: 'Imagens do camping',
+    hero_pause_images: 'Pausar as imagens',
+    hero_play_images: 'Reproduzir as imagens',
+    hero_show_image: 'Mostrar imagem',
 
     acc_title: 'Nossas Acomodações',
     acc_subtitle: 'Encontre o espaço perfeito para sua estadia em plena natureza',
@@ -499,6 +561,11 @@ const translations: Record<Language, TranslationKeys> = {
     acc_amenities: 'Comodidades',
     acc_description: 'Descrição',
     acc_close: 'Fechar',
+    acc_prev_photo: 'Foto anterior',
+    acc_next_photo: 'Próxima foto',
+    acc_full_photo: 'Ver foto completa',
+    acc_favorite: 'Favorito',
+    acc_view_details: 'Ver detalhes',
     acc_no_vacancies: 'Não há vagas disponíveis no momento. Nosso sistema é on demand: só é possível reservar quando há lugares livres. Volte em breve e garanta o seu lugar!',
     acc_filters: 'Filtros',
     acc_type: 'Tipo',
@@ -555,6 +622,7 @@ const translations: Record<Language, TranslationKeys> = {
 
     search_title: 'Buscar Acomodações',
     search_results_for: 'Resultados para',
+    search_clear: 'Limpar busca',
 
     res_from: 'Desde',
     res_to: 'Até',
@@ -566,33 +634,33 @@ const translations: Record<Language, TranslationKeys> = {
     res_confirm_email: 'Confirmar Email',
     res_notes: 'Notas (opcional)',
     res_notes_placeholder: 'Algum pedido especial...',
-    res_pay_arrival: 'Reserve agora e pague ao chegar',
 
     sl_seo_title: 'Sinta Lavalleja | Camping Arequita',
     sl_seo_desc: 'Descubra o Cerro Arequita, a Laguna de los Cuervos e o Camping Municipal Arequita. Natureza vulcânica, rio, aventura e energia ancestral no coração do Uruguai.',
     sl_hero_badge: 'Portal de Turismo • Uruguai',
-    sl_hero_title_1: 'SINTA',
-    sl_hero_title_2: 'LAVALLEJA',
+    sl_hero_title_1: 'Sinta',
+    sl_hero_title_2: 'Lavalleja',
     sl_hero_tagline: 'Natureza vulcânica. Água que dá vida. Energia ancestral.',
     sl_hero_p1: 'No coração do sul da América, a apenas 10 km de Minas, o majestoso Cerro Arequita se eleva como um gigante de granito vulcânico. Aos seus pés, abraçado pelo Rio Santa Lucía, o Camping Arequita oferece uma experiência que não se visita: se sente.',
     sl_hero_cta_book: 'Reservar agora',
     sl_hero_cta_explore: 'Explorar experiências',
     sl_exp1_badge: 'Experiência 1',
-    sl_exp1_title: 'O Ritual do Cerro',
-    sl_exp1_p1: 'Suba ao Cerro Arequita ao amanhecer. O granito ainda guarda o frio da noite. O vento fala com você. Suba ao Pico do Águila, uma formação rochosa única no mundo que beija o céu. O horizonte se abre em 360 graus. Descubra a Gruta Arequita, uma caverna mineral onde a umidade e a rocha criam um microcosmos quase sagrado.',
-    sl_exp1_p2: 'Esta é uma jornada para quem busca conexão profunda, silêncio e energia ancestral.',
-    sl_exp1_li1: 'Subida guiada ao cerro',
-    sl_exp1_li2: 'Visita à gruta',
-    sl_exp1_li3: 'Meditação ao amanhecer',
-    sl_exp1_li4: 'Jantar regional sob as estrelas',
-    sl_exp1_cta: 'Viver esta experiência',
+    sl_exp1_title: 'Manantiales Serranos',
+    sl_exp1_p1: 'Manantiales Serranos é um convite a conhecer Lavalleja por suas serras, águas e história. É um território único onde a natureza, a geologia e a cultura local proporcionam uma experiência autêntica, serena e memorável.',
+    sl_exp1_p2: 'Escute a água correr entre nascentes e cachoeiras, respire o ar puro da mata nativa e, ao anoitecer, contemple o céu estrelado das serras.',
+    sl_exp1_li1: 'Contemplar paredões rochosos, vales e morros antigos do geoparque',
+    sl_exp1_li2: 'Percorrer trilhas, grutas, rochedos e estradas rurais',
+    sl_exp1_li3: 'Explorar sítios geológicos com milhões de anos de história',
+    sl_exp1_li4: 'Contemplar o céu e praticar astroturismo nas serras',
+    sl_exp1_cta: 'Explorar acomodações',
+    sl_exp1_geopark: 'Portal do Geoparque',
     sl_exp2_badge: 'Experiência 2',
     sl_exp2_title: 'Água que dá Vida',
-    sl_exp2_p1: 'O Rio Santa Lucía nasce nestas serras. Aqui começa a água que abastece milhões. Na Laguna de los Cuervos, um alargamento natural do rio, a paisagem se torna um espelho. Você pode cruzar a lagoa em balsa rumo ao cerro vizinho enquanto o ambiente vibra em silêncio.',
-    sl_exp2_li1: 'Kayak ou travessia em balsa',
-    sl_exp2_li2: 'Caminhada suave',
-    sl_exp2_li3: 'Picnic serrano',
-    sl_exp2_li4: 'Pôr do sol em frente à lagoa',
+    sl_exp2_p1: 'No entorno do Parque Nacional Arequita, natureza e turismo convivem em harmonia. O Rio Santa Lucía nasce no Cerro Pelado e atravessa uma paisagem de grande valor ambiental, cênico e cultural. Suas águas abastecem mais da metade da população do Uruguai. Na Laguna de los Cuervos, um alargamento natural do rio, as águas refletem as serras e a tranquilidade convida a desacelerar. Empreendimentos locais oferecem hospedagem, gastronomia e lazer nos arredores. Algumas atividades possíveis:',
+    sl_exp2_li1: 'Caminhadas e trilhas de baixa dificuldade',
+    sl_exp2_li2: 'Observação de aves e da flora nativa',
+    sl_exp2_li3: 'Piquenique e descanso à beira do rio',
+    sl_exp2_li4: 'Fotografia de paisagens e do pôr do sol nas serras',
     sl_exp2_cta: 'Descobrir mais',
     sl_exp3_badge: 'Experiência 3',
     sl_exp3_title: 'Natureza com Conforto',
@@ -602,8 +670,8 @@ const translations: Record<Language, TranslationKeys> = {
     sl_exp3_card3: 'Piscinas abertas e climatizada',
     sl_exp3_card4: 'Zona exclusiva para motorhomes',
     sl_alt_hero: 'Bosque e Cerro ao amanhecer',
-    sl_alt_hiking: 'Montanhas e Natureza',
-    sl_alt_river: 'Rio e Paisagem',
+    sl_alt_hiking: 'Aves sobre um curso de água entre serras',
+    sl_alt_river: 'Dois visitantes no rio ao pé das serras',
     sl_alt_camping: 'Parcelas de camping',
     sl_alt_cabin: 'Cabanas equipadas',
     sl_alt_pool: 'Piscinas',
@@ -627,6 +695,13 @@ const translations: Record<Language, TranslationKeys> = {
     nav_services: '服务',
     nav_reviews: '评价',
     nav_contact: '联系',
+    nav_primary: '主导航',
+    nav_skip: '跳转到正文',
+    nav_search: '搜索住宿',
+    nav_language: '语言',
+    nav_menu: '菜单',
+    nav_theme_dark: '切换到深色主题',
+    nav_theme_light: '切换到浅色主题',
     nav_search_placeholder: '搜索木屋、营位...',
     nav_guide: '周边指南',
     hero_guide_cta: '探索阿雷基塔',
@@ -635,6 +710,10 @@ const translations: Record<Language, TranslationKeys> = {
     hero_subtitle: '拉瓦列哈中心的自然天堂。高品质木屋、配套营位与独特体验，环绕在乌拉圭山地的自然之美中。',
     hero_cta: '浏览住宿',
     hero_secondary_cta: '查看服务',
+    hero_image_controls: '营地图片',
+    hero_pause_images: '暂停播放图片',
+    hero_play_images: '播放图片',
+    hero_show_image: '显示图片',
 
     acc_title: '我们的住宿',
     acc_subtitle: '在自然之中找到最适合你停留的空间',
@@ -651,6 +730,11 @@ const translations: Record<Language, TranslationKeys> = {
     acc_amenities: '设施',
     acc_description: '描述',
     acc_close: '关闭',
+    acc_prev_photo: '上一张照片',
+    acc_next_photo: '下一张照片',
+    acc_full_photo: '查看完整照片',
+    acc_favorite: '收藏',
+    acc_view_details: '查看详情',
     acc_no_vacancies: '目前暂无可用空位。我们的系统按需开放预订：仅在有名额时才可预约。请稍后再来，抓住您的机会！',
     acc_filters: '筛选',
     acc_type: '类型',
@@ -707,6 +791,7 @@ const translations: Record<Language, TranslationKeys> = {
 
     search_title: '搜索住宿',
     search_results_for: '搜索结果：',
+    search_clear: '清除搜索',
 
     res_from: '从',
     res_to: '到',
@@ -718,7 +803,6 @@ const translations: Record<Language, TranslationKeys> = {
     res_confirm_email: '确认邮箱',
     res_notes: '备注（可选）',
     res_notes_placeholder: '任何特殊需求...',
-    res_pay_arrival: '现在预订，入住付款',
 
     sl_seo_title: '感受拉瓦列哈 | 阿雷基塔露营地',
     sl_seo_desc: '探索阿雷基塔山、乌鸦潟湖与阿雷基塔市政露营地。在乌拉圭中心体验火山自然、河流、冒险与古老能量。',
@@ -730,21 +814,22 @@ const translations: Record<Language, TranslationKeys> = {
     sl_hero_cta_book: '立即预订',
     sl_hero_cta_explore: '探索体验',
     sl_exp1_badge: '体验 1',
-    sl_exp1_title: '山之仪式',
-    sl_exp1_p1: '清晨登上阿雷基塔山。花岗岩仍带着夜晚寒意，风在耳边低语。登上老鹰峰（Pico del Águila），这是世界上独一无二的亲吻天空的岩层。地平线 360 度展开。探索阿雷基塔洞穴，在湿气与岩石之间感受近乎神圣的微观世界。',
-    sl_exp1_p2: '这是一段适合追求深度连接、宁静与古老能量的旅程。',
-    sl_exp1_li1: '导览登山',
-    sl_exp1_li2: '洞穴探访',
-    sl_exp1_li3: '日出冥想',
-    sl_exp1_li4: '星空下的地方晚餐',
-    sl_exp1_cta: '体验这一旅程',
+    sl_exp1_title: 'Manantiales Serranos',
+    sl_exp1_p1: 'Manantiales Serranos 邀请您通过山地、水域和悠久历史认识拉瓦列哈。这里的自然、地质和地方文化相融，带来真实、宁静而难忘的体验。',
+    sl_exp1_p2: '聆听泉水和瀑布的声音，在原生林中呼吸清新的空气，夜幕降临时欣赏山间星空。',
+    sl_exp1_li1: '欣赏地质公园的岩壁、山谷和古老丘陵',
+    sl_exp1_li2: '探访步道、洞穴、岩地和乡间道路',
+    sl_exp1_li3: '探索拥有数百万年历史的地质遗迹',
+    sl_exp1_li4: '在山间静观星空',
+    sl_exp1_cta: '浏览住宿',
+    sl_exp1_geopark: '地质公园网站',
     sl_exp2_badge: '体验 2',
     sl_exp2_title: '生命之水',
-    sl_exp2_p1: '圣卢西亚河发源于此。这里是供给数百万人用水的起点。在乌鸦潟湖，河道自然变宽，风景宛如明镜。你可以乘筏横渡至对岸山丘，在宁静中感受环境的律动。',
-    sl_exp2_li1: '皮划艇或木筏穿越',
-    sl_exp2_li2: '轻徒步',
-    sl_exp2_li3: '山地野餐',
-    sl_exp2_li4: '潟湖日落',
+    sl_exp2_p1: '阿雷基塔国家公园周围，自然与旅游和谐共存。圣卢西亚河发源于塞罗佩拉多，沿岸具有丰富的生态、景观和文化价值。河水为乌拉圭过半人口提供用水。乌鸦潟湖是河道自然变宽的地方，平静水面倒映群山，让人放慢脚步。附近的当地商家提供住宿、美食和休闲活动。可体验的活动包括：',
+    sl_exp2_li1: '散步和低难度徒步',
+    sl_exp2_li2: '观鸟和观察原生植物',
+    sl_exp2_li3: '在河边野餐和休息',
+    sl_exp2_li4: '拍摄山地风光和落日',
     sl_exp2_cta: '了解更多',
     sl_exp3_badge: '体验 3',
     sl_exp3_title: '自然与舒适',
@@ -762,8 +847,8 @@ const translations: Record<Language, TranslationKeys> = {
     sl_footer_location: '距米纳斯 10 公里 • 阿雷基塔山脚 • 圣卢西亚河',
     sl_footer_cta: '预订你的体验',
     sl_alt_hero: '黎明时的森林与山丘',
-    sl_alt_hiking: '群山与自然',
-    sl_alt_river: '河流与风景',
+    sl_alt_hiking: '飞过群山间溪流的鸟',
+    sl_alt_river: '两位游客在山脚的河水中',
     sl_alt_camping: '露营营位',
     sl_alt_cabin: '配套木屋',
     sl_alt_pool: '泳池',

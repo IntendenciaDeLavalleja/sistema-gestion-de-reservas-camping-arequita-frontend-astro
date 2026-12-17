@@ -1,200 +1,165 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '@nanostores/react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, MapPin, Play } from 'lucide-react';
+import { ArrowDown, ArrowRight, Compass, MapPin, Pause, Play } from 'lucide-react';
 import { $language } from '../stores/language';
 import { t } from '../i18n/translations';
 import { fetchHeroImages } from '../lib/campingApi';
 
+const stats = [
+  { value: '24/7', es: 'Naturaleza', en: 'Nature', pt: 'Natureza', zh: '自然' },
+  { value: '500+', es: 'Huéspedes/mes', en: 'Guests/month', pt: 'Hóspedes/mês', zh: '每月访客' },
+  { value: '18', es: 'Hectáreas', en: 'Hectares', pt: 'Hectares', zh: '公顷' },
+];
+
 export default function Hero() {
-  const lang = useStore($language);
-  const [currentImage, setCurrentImage] = useState(0);
+  const lang = useStore($language, { ssr: 'initial' });
   const [images, setImages] = useState<string[]>([]);
+  const [imageIndex, setImageIndex] = useState(0);
+  const [photography, setPhotography] = useState<{ current?: string; previous?: string }>({});
+  const [motionAllowed, setMotionAllowed] = useState(false);
+  const [playback, setPlayback] = useState<'auto' | 'playing' | 'paused'>('auto');
+  const [hovered, setHovered] = useState(false);
+
+  const imageSource = images[imageIndex] ?? images[0];
+  const rotationEnabled = playback === 'playing' || (playback === 'auto' && motionAllowed);
+  const isRotating = rotationEnabled && (!hovered || playback === 'playing');
 
   useEffect(() => {
-    let mounted = true;
-    fetchHeroImages()
-      .then((items) => {
-        if (mounted && items.length > 0) {
-          setImages(items);
-        }
-      })
-      .catch(() => {
-        if (mounted) {
-          setImages([]);
-        }
-      });
-    return () => {
-      mounted = false;
-    };
+    let active = true;
+    void fetchHeroImages().then((sources) => {
+      if (active) setImages([...new Set(sources)]);
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    if (images.length <= 1) return;
-    
-    const timer = setInterval(() => {
-      setCurrentImage((prev) => (prev + 1) % images.length);
+    const preference = window.matchMedia('(prefers-reduced-motion: no-preference)');
+    const updatePreference = () => setMotionAllowed(preference.matches);
+    updatePreference();
+    preference.addEventListener('change', updatePreference);
+    return () => preference.removeEventListener('change', updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (!isRotating || images.length < 2) return;
+    const timer = window.setInterval(() => {
+      setImageIndex((index) => (index + 1) % images.length);
     }, 6000);
-    return () => clearInterval(timer);
-  }, [images.length]);
+    return () => window.clearInterval(timer);
+  }, [images.length, isRotating]);
+
+  useEffect(() => {
+    if (!imageSource || imageSource === photography.current) return;
+
+    // Keep the previous photograph visible until the incoming one can be painted.
+    let active = true;
+    const image = new Image();
+    image.fetchPriority = photography.current ? 'low' : 'high';
+    image.src = imageSource;
+    void image.decode().then(() => {
+      if (active) setPhotography(({ current }) => ({ current: imageSource, previous: current }));
+    }).catch(() => {
+      if (!active) return;
+      const remaining = images.filter((src) => src !== imageSource);
+      setImages(remaining);
+      setImageIndex(0);
+    });
+    return () => { active = false; };
+  }, [imageSource, images, photography.current]);
+
+  const title = t('hero_title', lang);
+  const placeName = 'Camping Arequita';
+  const rotationLabel = t(rotationEnabled ? 'hero_pause_images' : 'hero_play_images', lang);
 
   return (
-    <section className="hero-short-vh relative min-h-screen overflow-hidden bg-zinc-900">
-      {/* Background Images with Crossfade */}
-      <AnimatePresence mode="wait">
-        {images.length > 0 && (
-          <motion.div
-            key={currentImage}
-            initial={{ opacity: 0, scale: 1.1 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.5, ease: 'easeInOut' }}
-            className="absolute inset-0 bg-emerald-900/20"
-          >
-            <img
-              src={images[currentImage]}
-              alt="Camping Arequita"
-              className="w-full h-full object-cover"
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Gradient Overlay */}
-      <div className="absolute inset-0 bg-linear-to-b from-black/60 via-black/40 to-black/70" />
-      <div className="absolute inset-0 bg-linear-to-r from-black/50 via-transparent to-transparent" />
-
-      {/* Content */}
-      <div className="hero-content relative z-10 min-h-screen flex items-start md:items-center pt-24 sm:pt-28 md:pt-0 pb-24 sm:pb-28 md:pb-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-          <div className="max-w-3xl">
-            {/* Location Badge */}
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3, duration: 0.8 }}
-              className="hero-location inline-flex max-w-full items-center gap-2 bg-white/10 backdrop-blur-md rounded-2xl sm:rounded-full px-3 sm:px-5 py-2 mb-6 sm:mb-8 border border-white/20"
-            >
-              <MapPin className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span className="text-white/90 text-xs sm:text-sm font-medium leading-tight">
-                Lavalleja, Uruguay
-              </span>
-              <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            </motion.div>
-
-            {/* Title */}
-            <motion.h1
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5, duration: 0.8, ease: 'easeOut' }}
-              className="hero-title text-4xl sm:text-6xl lg:text-7xl font-bold text-white leading-[1.1] tracking-tight mb-5 sm:mb-6"
-            >
-              {t('hero_title', lang).split(' ').map((word, i, arr) => {
-                if (i >= arr.length - 2) {
-                  return (
-                    <span key={i} className="text-emerald-400">
-                      {word}{' '}
-                    </span>
-                  );
-                }
-                return word + ' ';
-              })}
-            </motion.h1>
-
-            {/* Subtitle */}
-            <motion.p
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7, duration: 0.8, ease: 'easeOut' }}
-              className="hero-subtitle text-base sm:text-xl text-white/80 leading-relaxed mb-8 sm:mb-10 max-w-2xl"
-            >
-              {t('hero_subtitle', lang)}
-            </motion.p>
-
-            {/* CTAs */}
-            <motion.div
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.9, duration: 0.8 }}
-              className="hero-cta flex flex-wrap gap-3 sm:gap-4"
-            >
-              <a
-                href="/senti-lavalleja"
-                className="group btn btn-md sm:btn-lg font-['Calistoga'] bg-linear-to-r from-emerald-600 via-emerald-400 to-emerald-600 bg-size-200 hover:bg-pos-100 text-white border-none rounded-2xl px-6 sm:px-10 shadow-2xl shadow-emerald-500/40 transition-all duration-500 text-base sm:text-lg tracking-wide"
-              >
-                <MapPin className="w-5 h-5 mr-1" />
-                {t('hero_guide_cta', lang)}
-              </a>
-              <a
-                href="/search"
-                className="group btn btn-md sm:btn-lg bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border-white/30 hover:border-white/50 rounded-2xl px-6 sm:px-8 shadow-lg transition-all duration-300"
-              >
-                {t('hero_cta', lang)}
-                <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </a>
-              <a
-                href="/#services"
-                className="btn btn-md sm:btn-lg btn-outline text-white border-white/30 hover:bg-white/10 hover:border-white/50 rounded-2xl px-6 sm:px-8 backdrop-blur-sm"
-              >
-                <Play className="w-4 h-4" />
-                {t('hero_secondary_cta', lang)}
-              </a>
-            </motion.div>
-
-            {/* Stats */}
-            <motion.div
-              initial={{ opacity: 0, y: 40 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 1.1, duration: 0.8 }}
-              className="hero-stats grid grid-cols-3 gap-3 sm:gap-8 mt-10 sm:mt-16 w-full max-w-lg"
-            >
-              {[
-                { value: '24/7', label: lang === 'pt' ? 'Natureza' : lang === 'en' ? 'Nature' : lang === 'zh' ? '自然' : 'Naturaleza' },
-                { value: '500+', label: lang === 'pt' ? 'Hóspedes/mês' : lang === 'en' ? 'Guests/month' : lang === 'zh' ? '每月访客' : 'Huéspedes/mes' },
-                { value: '18', label: lang === 'pt' ? 'Hectares' : lang === 'en' ? 'Hectares' : lang === 'zh' ? '公顷' : 'Hectáreas' },
-              ].map((stat, i) => (
-                <div key={i} className="text-center min-w-0">
-                  <div className="flex items-center gap-1 justify-center">
-                    <span className="text-xl sm:text-3xl font-bold text-white">{stat.value}</span>
-                  </div>
-                  <span className="text-xs sm:text-sm text-white/70 leading-tight block wrap-break-word">{stat.label}</span>
-                </div>
-              ))}
-            </motion.div>
-          </div>
-        </div>
+    <section
+      className="camp-hero camp-page-hero"
+      onPointerEnter={(event) => event.pointerType === 'mouse' && setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocusCapture={(event) => {
+        if (event.target.matches(':focus-visible')) {
+          setPlayback((mode) => mode === 'auto' ? 'paused' : mode);
+        }
+      }}
+    >
+      <div className="camp-hero-media" aria-hidden="true">
+        {[photography.previous, photography.current].filter((src) => src !== undefined).map((src) => (
+          <img
+            key={src}
+            src={src}
+            alt=""
+            className={photography.previous && src === photography.current
+              ? 'camp-hero-image camp-hero-image-extra'
+              : 'camp-hero-image'}
+            fetchPriority={photography.previous ? undefined : 'high'}
+          />
+        ))}
       </div>
 
-      {/* Image Indicators */}
-      {images.length > 1 && (
-        <div className="absolute bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 hidden sm:flex gap-2 z-20">
-          {images.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setCurrentImage(i)}
-              className={`h-1.5 rounded-full transition-all duration-500 ${
-                i === currentImage ? 'w-8 bg-emerald-400' : 'w-4 bg-white/40 hover:bg-white/60'
-              }`}
-            />
-          ))}
+      <div className="camp-shell camp-hero-layout">
+        <div className="camp-hero-main">
+          <p className="camp-hero-place"><MapPin size={17} aria-hidden="true" /> Lavalleja, Uruguay</p>
+          <h1 className="camp-hero-title">
+            {title.endsWith(placeName)
+              ? <>{title.slice(0, -placeName.length)}<em>{placeName}</em></>
+              : title}
+          </h1>
+          <p className="camp-hero-copy">{t('hero_subtitle', lang)}</p>
+          <div className="camp-actions">
+            <a href="/search" className="camp-action camp-action-primary">
+              {t('hero_cta', lang)}
+              <ArrowRight size={19} aria-hidden="true" />
+            </a>
+            <a href="/senti-lavalleja" className="camp-action camp-action-guide">
+              <Compass size={19} aria-hidden="true" />
+              {t('hero_guide_cta', lang)}
+            </a>
+          </div>
         </div>
-      )}
 
-      {/* Scroll Indicator */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.5 }}
-        className="absolute bottom-8 right-8 z-20 hidden md:block"
-      >
-        <motion.div
-          animate={{ y: [0, 8, 0] }}
-          transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
-          className="w-6 h-10 rounded-full border-2 border-white/30 flex items-start justify-center p-1.5"
-        >
-          <div className="w-1.5 h-3 rounded-full bg-white/60" />
-        </motion.div>
-      </motion.div>
+        <div className="camp-hero-bottom">
+          <a href="/#services" className="camp-hero-services">
+            <span><ArrowDown size={16} aria-hidden="true" /></span>
+            {t('hero_secondary_cta', lang)}
+          </a>
+          <dl className="camp-hero-stats">
+            {stats.map((stat) => (
+              <div key={stat.value}>
+                <dt>{stat[lang]}</dt>
+                <dd>{stat.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {images.length > 1 && (
+            <div className="camp-hero-controls" role="group" aria-label={t('hero_image_controls', lang)}>
+              <button
+                type="button"
+                className="camp-hero-playback"
+                aria-label={rotationLabel}
+                title={rotationLabel}
+                onClick={() => setPlayback(rotationEnabled ? 'paused' : 'playing')}
+              >
+                {rotationEnabled ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+              </button>
+              {images.map((src, index) => (
+                <button
+                  key={src}
+                  type="button"
+                  className="camp-hero-marker"
+                  aria-label={t('hero_show_image', lang) + ' ' + (index + 1)}
+                  aria-current={photography.current === src ? 'true' : undefined}
+                  onClick={() => {
+                    setImageIndex(index);
+                    setPlayback('paused');
+                  }}
+                >
+                  <span aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

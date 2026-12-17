@@ -1,42 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useStore } from '@nanostores/react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users, MapPin, Heart, ChevronLeft, ChevronRight,
-  X, Tag, Check, Search, MessageSquare, Sparkles
+  X, Tag, Check, Search, MessageSquare
 } from 'lucide-react';
 import { $language } from '../stores/language';
 import { t } from '../i18n/translations';
 import type { Accommodation, Testimonial } from '../data/accommodations';
-import { createPreReservation, fetchTestimonials } from '../lib/campingApi';
-import toast from 'react-hot-toast';
-
-const reservationSchema = z.object({
-  full_name: z.string().min(2).max(100),
-  email: z.string().email().max(150),
-  confirm_email: z.string().email().max(150),
-  phone: z.string().min(6).max(30),
-  guests: z.coerce.number().int().min(1).max(20),
-  check_in: z.string().min(1),
-  check_out: z.string().min(1),
-  notes: z.string().max(1000).optional().or(z.literal('')),
-}).refine((data) => data.email === data.confirm_email, {
-  message: "Emails don't match",
-  path: ["confirm_email"],
-});
-
-type ReservationFormData = z.infer<typeof reservationSchema>;
+import { fetchTestimonials } from '../lib/campingApi';
+import { rentalCopy } from '../i18n/rental';
+import cabinPhoto from '../img/senti-lavalleja/Cabanas.webp';
+import campingPhoto from '../img/senti-lavalleja/Parcelas.webp';
+import motorhomePhoto from '../img/senti-lavalleja/Motorhome.webp';
+import { formatPrice, type StayDates } from '../lib/rentalDates';
+import ReservationDialog from './ReservationDialog';
 
 interface Props {
   accommodation: Accommodation;
   index?: number;
+  stayDates?: StayDates;
 }
 
-export default function AccommodationCard({ accommodation, index = 0 }: Props) {
-  const lang = useStore($language);
+export default function AccommodationCard({ accommodation, index = 0, stayDates }: Props) {
+  const lang = useStore($language, { ssr: 'initial' });
   const testimonialsLang = lang === 'zh' ? 'es' : lang;
   const [imageIndex, setImageIndex] = useState(0);
   const [liked, setLiked] = useState(false);
@@ -46,6 +33,33 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
+  const detailsButton = useRef<HTMLButtonElement>(null);
+  const closeDetailsButton = useRef<HTMLButtonElement>(null);
+  const fullscreenButton = useRef<HTMLButtonElement>(null);
+  const closeFullscreenButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    closeDetailsButton.current?.focus();
+    return () => detailsButton.current?.focus();
+  }, [modalOpen]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    closeFullscreenButton.current?.focus();
+    return () => fullscreenButton.current?.focus();
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    if (!modalOpen || bookingOpen) return;
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (isFullscreen) setIsFullscreen(false);
+      else setModalOpen(false);
+    };
+    document.addEventListener('keydown', dismissOnEscape);
+    return () => document.removeEventListener('keydown', dismissOnEscape);
+  }, [isFullscreen, modalOpen, bookingOpen]);
 
   useEffect(() => {
     if (modalOpen) {
@@ -56,20 +70,14 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
     }
   }, [modalOpen, testimonialsLang, accommodation.id]);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<ReservationFormData>({
-    resolver: zodResolver(reservationSchema),
-    defaultValues: {
-      guests: 1,
-      notes: '',
-    },
-  });
-
-  const acc = accommodation;
+  const fallback = { cabin: cabinPhoto.src, camping: campingPhoto.src, motorhome: motorhomePhoto.src }[accommodation.type] ?? campingPhoto.src;
+  const acc = accommodation.images.length ? accommodation : { ...accommodation, images: [fallback] };
+  const availabilityLabel = acc.available === 1 && (lang === 'es' || lang === 'pt')
+    ? (lang === 'es' ? 'disponible' : 'disponível') : t('acc_available', lang);
+  const priceLabel = formatPrice(acc.price, acc.currency, lang);
+  function handlePhotoError(image: HTMLImageElement) {
+    if (image.getAttribute('src') !== fallback) image.src = fallback;
+  }
   const discount = acc.originalPrice
     ? Math.round(((acc.originalPrice - acc.price) / acc.originalPrice) * 100)
     : 0;
@@ -80,66 +88,32 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
     camping: t('acc_camping', lang),
   };
 
-  const nextImage = (e: React.MouseEvent) => {
+  const nextImage = (e: MouseEvent) => {
     e.stopPropagation();
     setImageIndex((prev) => (prev + 1) % acc.images.length);
   };
 
-  const prevImage = (e: React.MouseEvent) => {
+  const prevImage = (e: MouseEvent) => {
     e.stopPropagation();
     setImageIndex((prev) => (prev - 1 + acc.images.length) % acc.images.length);
   };
 
-  const onReserve = async (values: ReservationFormData) => {
-    const serviceId = Number(acc.id);
-    if (!Number.isFinite(serviceId)) {
-      toast.error(lang === 'es' ? 'Reserva no disponible para este elemento' : lang === 'en' ? 'Reservation unavailable for this item' : lang === 'pt' ? 'Reserva indisponível para este item' : '该项目暂不可预订');
-      return;
-    }
-
-    try {
-      await createPreReservation({
-        service_id: serviceId,
-        full_name: values.full_name,
-        email: values.email,
-        phone: values.phone,
-        guests: values.guests,
-        check_in: values.check_in,
-        check_out: values.check_out,
-        notes: values.notes,
-        lang,
-      });
-
-      toast.success(
-        lang === 'es'
-          ? 'Pre-reserva enviada. Revisa tu email para completar la reserva.'
-          : lang === 'en'
-          ? 'Pre-reservation sent. Check your email to complete your booking.'
-          : lang === 'pt'
-          ? 'Pré-reserva enviada. Verifique seu e-mail para concluir a reserva.'
-          : '预订申请已发送，请检查邮箱完成预订。'
-      );
-      reset();
-      setBookingOpen(false);
-    } catch {
-      toast.error(t('error', lang));
-    }
+  const openDetails = () => {
+    setModalImageIndex(0);
+    setModalOpen(true);
   };
 
   return (
     <>
       {/* Card */}
       <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
+        initial={{ y: 12 }}
+        whileInView={{ y: 0 }}
         viewport={{ once: true, margin: '-50px' }}
-        transition={{ delay: index * 0.1, duration: 0.6, ease: 'easeOut' }}
+        transition={{ delay: Math.min(index, 3) * 0.06, duration: 0.35, ease: 'easeOut' }}
         whileHover={{ y: -8 }}
-        className="group bg-base-100 rounded-3xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-500 cursor-pointer border border-base-200"
-        onClick={() => {
-          setModalOpen(true);
-          setModalImageIndex(0);
-        }}
+        className="camp-card group overflow-hidden transition-shadow duration-300 hover:shadow-lg cursor-pointer"
+        onClick={openDetails}
       >
         {/* Image Section */}
         <div className="relative aspect-[4/3] overflow-hidden">
@@ -148,6 +122,8 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
               key={imageIndex}
               src={acc.images[imageIndex]}
               alt={acc.name}
+              loading="lazy"
+              onError={event => handlePhotoError(event.currentTarget)}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -156,19 +132,23 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
             />
           </AnimatePresence>
 
-          {/* Image Navigation */}
-          <div className="absolute inset-0 flex items-center justify-between px-3 opacity-0 group-hover:opacity-100 transition-opacity">
+          {acc.images.length > 1 && <>
+          <div className="absolute inset-0 flex items-center justify-between px-3 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100">
             <button
+              type="button"
+              aria-label={t('acc_prev_photo', lang)}
               onClick={prevImage}
-              className="btn btn-circle btn-sm bg-white/90 hover:bg-white border-none shadow-lg"
+              className="rental-icon-button shadow-sm"
             >
-              <ChevronLeft className="w-4 h-4 text-gray-800" />
+              <ChevronLeft className="size-4" aria-hidden="true" />
             </button>
             <button
+              type="button"
+              aria-label={t('acc_next_photo', lang)}
               onClick={nextImage}
-              className="btn btn-circle btn-sm bg-white/90 hover:bg-white border-none shadow-lg"
+              className="rental-icon-button shadow-sm"
             >
-              <ChevronRight className="w-4 h-4 text-gray-800" />
+              <ChevronRight className="size-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -184,18 +164,22 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
             ))}
           </div>
 
+          </>}
           {/* Like Button */}
           <motion.button
+            type="button"
+            aria-label={t('acc_favorite', lang)}
+            aria-pressed={liked}
             whileTap={{ scale: 0.8 }}
             onClick={(e) => {
               e.stopPropagation();
               setLiked(!liked);
             }}
-            className="absolute top-3 right-3 btn btn-circle btn-sm bg-white/80 hover:bg-white border-none shadow-md"
+            className="rental-icon-button absolute top-3 right-3 shadow-sm"
           >
             <Heart
               className={`w-4 h-4 transition-colors ${
-                liked ? 'text-red-500 fill-red-500' : 'text-gray-600'
+                liked ? 'text-error fill-error' : 'text-(--camp-muted)'
               }`}
             />
           </motion.button>
@@ -209,7 +193,7 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                 className="badge badge-error text-white gap-1 font-semibold shadow-lg"
               >
                 <Tag className="w-3 h-3" />
-                -{discount}%
+                {discount > 0 ? `-${discount}%` : t('acc_promo', lang)}
               </motion.div>
             )}
             <div className="badge bg-base-100/90 backdrop-blur-sm border-none text-xs font-medium shadow">
@@ -222,26 +206,26 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
         <div className="p-5">
           {/* Location */}
           <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-1 text-base-content/50 text-xs">
+            <div className="flex items-center gap-1 text-(--camp-muted) text-xs">
               <MapPin className="w-3 h-3" />
               Lavalleja
             </div>
           </div>
 
           {/* Name */}
-          <h3 className="font-bold text-lg text-base-content mb-1 line-clamp-1 group-hover:text-primary transition-colors">
+          <h3 className="camp-heading mb-1 line-clamp-1 text-xl group-hover:text-(--camp-accent) transition-colors">
             {acc.name}
           </h3>
 
           {/* Capacity & Availability */}
-          <div className="flex items-center gap-3 text-sm text-base-content/60 mb-3">
+          <div className="flex items-center gap-3 text-sm text-(--camp-muted) mb-3">
             <span className="flex items-center gap-1">
               <Users className="w-3.5 h-3.5" />
               {acc.capacity} {t('acc_persons', lang)}
             </span>
-            <span className={acc.available === 0 ? 'text-error font-medium' : 'text-emerald-500 font-medium'}>
-              {acc.available} {t('acc_available', lang)}
-            </span>
+            {stayDates?.end && (
+              <span className="text-(--camp-accent) font-medium">{acc.available} {availabilityLabel}</span>
+            )}
           </div>
 
           {/* Amenities Preview */}
@@ -253,40 +237,60 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                   className="tooltip tooltip-top"
                   data-tip={amenity.name}
                 >
-                  <div className="flex items-center gap-1 bg-base-200 rounded-lg px-2 py-1 text-xs text-base-content/70">
+                  <div className="flex items-center gap-1 bg-base-200 rounded-lg px-2 py-1 text-xs text-(--camp-muted)">
                     <span className="text-sm leading-none">{amenity.icon}</span>
                   </div>
                 </div>
               );
             })}
             {acc.amenities.length > 4 && (
-              <div className="flex items-center bg-base-200 rounded-lg px-2 py-1 text-xs text-base-content/50">
+              <div className="flex items-center bg-base-200 rounded-lg px-2 py-1 text-xs text-(--camp-muted)">
                 +{acc.amenities.length - 4}
               </div>
             )}
           </div>
 
           {/* Price */}
-          <div className="flex items-end justify-between pt-3 border-t border-base-200">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-t border-(--camp-line) pt-3">
             <div>
-              <span className="text-xs text-base-content/50">{t('acc_from', lang)}</span>
+              <span className="text-xs text-(--camp-muted)">{t('acc_from', lang)}</span>
               <div className="flex items-baseline gap-2">
                 {acc.originalPrice && (
-                  <span className="text-sm text-base-content/40 line-through">
+                  <span className="text-sm text-(--camp-muted) line-through">
                     ${acc.originalPrice.toLocaleString()}
                   </span>
                 )}
-                <span className="text-2xl font-bold text-primary">
-                  ${acc.price.toLocaleString()}
+                <span className="text-2xl font-bold text-(--camp-accent)">
+                  {priceLabel}
                 </span>
-                <span className="text-sm text-base-content/50">{t('acc_per_night', lang)}</span>
+                <span className="text-sm text-(--camp-muted)">{t('acc_per_night', lang)}</span>
               </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button ref={detailsButton} type="button"
+                aria-label={`${t('acc_view_details', lang)}: ${acc.name}`}
+                aria-haspopup="dialog" className="btn btn-sm btn-outline rounded-full text-primary"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openDetails();
+                }}>
+                {t('acc_view_details', lang)}
+              </button>
+              <button type="button"
+                aria-label={`${rentalCopy[lang].apply}: ${acc.name}`}
+                aria-haspopup="dialog" className="btn btn-sm rental-card-action rounded-full"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setBookingOpen(true);
+                }}>
+                {rentalCopy[lang].apply}
+              </button>
             </div>
           </div>
         </div>
       </motion.div>
 
-      {/* Detail Modal (Agoda-style) */}
+      {/* Detail Modal */}
       <AnimatePresence>
         {modalOpen && (
           <motion.div
@@ -297,41 +301,46 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
             onClick={() => setModalOpen(false)}
           >
             {/* Backdrop */}
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+            <div className="absolute inset-0 bg-(--camp-scrim) backdrop-blur-sm" />
 
             {/* Modal */}
             <motion.div
+              role="dialog"
+              aria-label={acc.name}
               initial={{ opacity: 0, scale: 0.9, y: 40 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 40 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative bg-base-100 rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+              className="camp-card relative w-full max-w-4xl max-h-[90dvh] overflow-y-auto shadow-2xl"
             >
               {/* Header Actions */}
               <div className="absolute top-4 right-4 z-20 flex gap-2">
                 <button
+                  ref={fullscreenButton}
                   onClick={() => setIsFullscreen(true)}
-                  className="btn btn-circle btn-sm bg-white/90 hover:bg-white border-none shadow-lg"
-                  title="Ver imagen completa"
+                  className="rental-icon-button shadow-sm"
+                  aria-label={t('acc_full_photo', lang)}
                 >
                   <Search className="w-4 h-4" />
                 </button>
                 <button
+                  ref={closeDetailsButton}
                   onClick={() => setModalOpen(false)}
-                  className="btn btn-circle btn-sm bg-white/90 hover:bg-white border-none shadow-lg"
+                  className="rental-icon-button shadow-sm"
+                  aria-label={t('acc_close', lang)}
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Image Gallery */}
-              <div className="relative aspect-[16/9] md:aspect-[21/9] overflow-hidden rounded-t-3xl">
+              <div className="relative aspect-video overflow-hidden rounded-t-(--camp-radius) md:aspect-[21/9]">
                 <AnimatePresence mode="wait">
                   <motion.img
                     key={modalImageIndex}
                     src={acc.images[modalImageIndex]}
-                    alt={acc.name}
+                    alt={acc.name} onError={event => handlePhotoError(event.currentTarget)}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
@@ -339,21 +348,23 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                   />
                 </AnimatePresence>
 
-                {/* Gallery Navigation */}
+                {acc.images.length > 1 && <>
                 <div className="absolute inset-0 flex items-center justify-between px-4">
                   <button
+                    aria-label={t('acc_prev_photo', lang)}
                     onClick={() =>
                       setModalImageIndex((prev) => (prev - 1 + acc.images.length) % acc.images.length)
                     }
-                    className="btn btn-circle bg-white/90 hover:bg-white border-none shadow-lg"
+                    className="rental-icon-button shadow-sm"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
                   <button
+                    aria-label={t('acc_next_photo', lang)}
                     onClick={() =>
                       setModalImageIndex((prev) => (prev + 1) % acc.images.length)
                     }
-                    className="btn btn-circle bg-white/90 hover:bg-white border-none shadow-lg"
+                    className="rental-icon-button shadow-sm"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
@@ -364,23 +375,26 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                   {acc.images.map((img, i) => (
                     <button
                       key={i}
+                      aria-label={`${t('hero_show_image', lang)} ${i + 1}`}
+                      aria-current={i === modalImageIndex ? 'true' : undefined}
                       onClick={() => setModalImageIndex(i)}
                       className={`w-16 h-10 rounded-lg overflow-hidden border-2 transition-all ${
                         i === modalImageIndex
-                          ? 'border-white shadow-lg scale-110'
+                          ? 'border-(--camp-lime) shadow-lg scale-110'
                           : 'border-transparent opacity-70 hover:opacity-100'
                       }`}
                     >
-                      <img src={img} alt="" className="w-full h-full object-cover" />
+                      <img src={img} alt="" onError={event => handlePhotoError(event.currentTarget)} className="w-full h-full object-cover" />
                     </button>
                   ))}
                 </div>
 
+                </>}
                 {/* Promo Badge */}
                 {acc.promo && (
                   <div className="absolute top-4 left-4 badge badge-lg badge-error text-white gap-1 font-bold shadow-xl">
                     <Tag className="w-4 h-4" />
-                    {t('acc_promo', lang)} -{discount}%
+                    {t('acc_promo', lang)} {discount > 0 && `-${discount}%`}
                   </div>
                 )}
               </div>
@@ -396,19 +410,17 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                         <div className="badge badge-primary badge-outline font-bold">
                           {typeLabels[acc.type]}
                         </div>
-                        <div className={`flex items-center gap-1 font-bold px-2 py-1 rounded-lg ${
-                          acc.available === 0
-                            ? 'text-error bg-error/10'
-                            : 'text-emerald-600 bg-emerald-50'
-                        }`}>
-                          <Check className="w-4 h-4" />
-                          <span>{acc.available} / {acc.total} {t('acc_available', lang)}</span>
-                        </div>
+                        {stayDates?.end && (
+                          <div className="flex items-center gap-1 text-(--camp-accent) font-bold bg-(--camp-tint) px-2 py-1 rounded-lg">
+                            <Check className="w-4 h-4" />
+                            <span>{acc.available} {availabilityLabel}</span>
+                          </div>
+                        )}
                       </div>
-                      <h2 className="text-4xl font-extrabold text-base-content tracking-tight mb-2">
+                      <h2 className="camp-heading mb-2">
                         {acc.name}
                       </h2>
-                      <div className="flex items-center gap-1 text-base-content/40">
+                      <div className="flex items-center gap-1 text-(--camp-muted)">
                         <MapPin className="w-4 h-4" />
                         <span className="text-sm">Camping Arequita, Minas, Lavalleja</span>
                       </div>
@@ -420,7 +432,7 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                         <MessageSquare className="w-5 h-5 text-primary" />
                         {t('acc_description', lang)}
                       </h3>
-                      <p className="text-base-content/70 leading-relaxed text-lg italic">
+                      <p className="camp-section-copy">
                         "{acc.description}"
                       </p>
                     </div>
@@ -428,14 +440,14 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                     {/* Amenities Grid */}
                     <div>
                       <h3 className="font-bold text-xl mb-4">{t('acc_amenities', lang)}</h3>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         {acc.amenities.map((amenity) => {
                           return (
                             <div
                               key={amenity.id}
-                              className="flex items-center gap-3 p-4 bg-base-100 rounded-2xl border border-base-200 hover:border-primary/30 transition-colors shadow-sm"
+                              className="camp-card flex items-center gap-3 p-4"
                             >
-                              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+                              <div className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-xl">
                                 {amenity.icon}
                               </div>
                               <span className="text-sm font-bold text-base-content/80">{amenity.name}</span>
@@ -445,164 +457,34 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                       </div>
                     </div>
 
-                    {/* Booking Form (Conditional) */}
-                    <AnimatePresence>
-                      {bookingOpen && acc.available > 0 && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0 }}
-                          className="bg-primary/5 rounded-3xl p-8 border-2 border-primary/20 overflow-hidden"
-                        >
-                          <div className="max-w-2xl mx-auto">
-                            <h3 className="text-2xl font-black text-primary mb-6 flex items-center gap-3">
-                              <Sparkles className="w-6 h-6" />
-                              {t('acc_book_now', lang)}
-                            </h3>
-                          <form onSubmit={handleSubmit(onReserve)} className="space-y-6">
-                            {/* Row 1: Name & Phone */}
-                            <div className="grid sm:grid-cols-2 gap-4">
-                              <div className="space-y-1">
-                                <label className="text-xs font-bold text-primary uppercase ml-1">{t('res_full_name', lang)}</label>
-                                <input
-                                  type="text"
-                                  placeholder="Ej: Juan Pérez"
-                                  className="input input-bordered w-full rounded-xl"
-                                  {...register('full_name')}
-                                />
-                                {errors.full_name && <p className="text-xs text-error mt-1">{t('error', lang)}</p>}
-                              </div>
-                              <div className="space-y-1">
-                                <label className="text-xs font-bold text-primary uppercase ml-1">{t('res_phone', lang)}</label>
-                                <input
-                                  type="text"
-                                  placeholder="09..."
-                                  className="input input-bordered w-full rounded-xl"
-                                  {...register('phone')}
-                                />
-                              </div>
-                            </div>
-
-                            {/* Row 2: Email & Confirm Email */}
-                            <div className="grid sm:grid-cols-2 gap-4">
-                              <div className="space-y-1">
-                                <label className="text-xs font-bold text-primary uppercase ml-1">{t('res_email', lang)}</label>
-                                <input
-                                  type="email"
-                                  placeholder="tu@email.com"
-                                  className="input input-bordered w-full rounded-xl"
-                                  {...register('email')}
-                                />
-                                {errors.email && <p className="text-xs text-error mt-1">{errors.email.message}</p>}
-                              </div>
-                              <div className="space-y-1">
-                                <label className="text-xs font-bold text-primary uppercase ml-1">{t('res_confirm_email', lang)}</label>
-                                <input
-                                  type="email"
-                                  placeholder="Repite tu email"
-                                  className={`input input-bordered w-full rounded-xl ${errors.confirm_email ? 'input-error' : ''}`}
-                                  {...register('confirm_email')}
-                                />
-                                {errors.confirm_email && (
-                                  <p className="text-xs text-error mt-1">
-                                    {lang === 'es' ? 'Los correos no coinciden' : lang === 'en' ? "Emails don't match" : lang === 'pt' ? 'Os e-mails não coincidem' : '邮箱地址不一致'}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Row 3: Dates (Stacked) */}
-                            <div className="space-y-4">
-                              <div className="space-y-1">
-                                <label className="text-xs font-bold text-primary uppercase ml-1">{t('res_from', lang)}</label>
-                                <input type="date" className="input input-bordered w-full rounded-xl font-mono" {...register('check_in')} />
-                              </div>
-                              <div className="space-y-1">
-                                <label className="text-xs font-bold text-primary uppercase ml-1">{t('res_to', lang)}</label>
-                                <input type="date" className="input input-bordered w-full rounded-xl font-mono" {...register('check_out')} />
-                              </div>
-                            </div>
-
-                            {/* Row 4: Guests */}
-                            <div className="space-y-1">
-                              <label className="text-xs font-bold text-primary uppercase ml-1">{t('res_guests', lang)}</label>
-                              <input
-                                type="number"
-                                min={1}
-                                max={acc.capacity}
-                                className="input input-bordered w-full rounded-xl"
-                                placeholder="1"
-                                {...register('guests', { valueAsNumber: true })}
-                              />
-                            </div>
-
-                            {/* Row 5: Notes */}
-                            <div className="space-y-1">
-                              <label className="text-xs font-bold text-primary uppercase ml-1">{t('res_notes', lang)}</label>
-                              <textarea
-                                rows={3}
-                                className="textarea textarea-bordered w-full rounded-xl"
-                                placeholder={t('res_notes_placeholder', lang)}
-                                {...register('notes')}
-                              />
-                            </div>
-
-                            {/* Row 6: Submit */}
-                            <div className="pt-4">
-                              <button type="submit" className="btn btn-primary btn-block h-16 rounded-2xl text-lg font-black uppercase tracking-widest shadow-2xl shadow-primary/30" disabled={isSubmitting}>
-                                {isSubmitting ? t('loading', lang) : t('res_submit', lang)}
-                              </button>
-                              <p className="text-center text-xs text-primary/50 font-bold mt-4 uppercase tracking-tighter">
-                                {t('res_pay_arrival', lang)}
-                              </p>
-                            </div>
-                          </form>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-
                     {/* Price & Primary Action */}
-                    <div className="flex flex-wrap items-center justify-between gap-6 p-6 bg-base-200/50 rounded-3xl border border-base-200">
+                    <div className="flex flex-wrap items-center justify-between gap-6 rounded-(--camp-radius) border border-(--camp-line) bg-base-200 p-6">
                       <div>
-                        <div className="text-base-content/40 text-sm">{t('acc_from', lang)}</div>
+                        <div className="text-(--camp-muted) text-sm">{t('acc_from', lang)}</div>
                         <div className="flex items-baseline gap-2">
                           <span className="text-4xl font-black text-primary">
-                            ${acc.price.toLocaleString()}
+                            {priceLabel}
                           </span>
-                          <span className="text-base-content/50 font-medium">
-                            UYU {t('acc_per_night', lang)}
+                          <span className="text-(--camp-muted) font-medium">
+                            {t('acc_per_night', lang)}
                           </span>
                         </div>
-                        <div className="text-xs text-base-content/30 mt-1 flex items-center gap-1">
+                        <div className="text-xs text-(--camp-muted) mt-1 flex items-center gap-1">
                           <Users className="w-3 h-3" />
                           {acc.capacity} {t('acc_persons', lang)} máx.
                         </div>
                       </div>
-                      {acc.available === 0 ? (
-                        <div className="alert alert-warning rounded-2xl">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                          </svg>
-                          <span className="text-sm font-medium">{t('acc_no_vacancies', lang)}</span>
-                        </div>
-                      ) : (
-                        <motion.button
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => setBookingOpen((prev) => !prev)}
-                          className={`btn ${bookingOpen ? 'btn-ghost border-base-300' : 'btn-primary'} rounded-2xl px-8 h-14 text-lg font-bold shadow-xl`}
-                        >
-                          {bookingOpen ? t('acc_close', lang) : t('acc_book_now', lang)}
-                        </motion.button>
-                      )}
+                      <button type="button" aria-haspopup="dialog" onClick={() => setBookingOpen(true)}
+                        className="btn rental-card-action rounded-2xl px-8 h-14 text-lg font-bold">
+                        {t('acc_book_now', lang)}
+                      </button>
                     </div>
                     {/* Testimonials List */}
                     <div className="pt-10 border-t border-base-200">
                       <div className="flex items-center justify-between mb-8">
                         <div>
                           <h3 className="font-black text-2xl">{t('rev_title', lang)}</h3>
-                          <p className="text-sm text-base-content/40 mt-1">Lo que opinan otros campistas</p>
+                          <p className="text-sm text-(--camp-muted) mt-1">Lo que opinan otros campistas</p>
                         </div>
                         <div className="bg-base-200 px-4 py-2 rounded-2xl font-bold text-base-content/60">
                           {testimonials.length} {t('rev_total', lang)}
@@ -616,7 +498,7 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                       ) : testimonials.length > 0 ? (
                         <div className="grid md:grid-cols-2 gap-4">
                           {testimonials.map((testimonial) => (
-                            <div key={testimonial.id} className="bg-base-200/50 rounded-3xl p-6 border border-base-200 transition-all hover:bg-white hover:shadow-xl group">
+                            <div key={testimonial.id} className="camp-card group bg-base-200/50 p-6 transition-colors hover:bg-base-100">
                               <div className="flex items-center justify-between mb-4">
                                 <div className="flex items-center gap-4">
                                   {testimonial.avatar && !testimonial.avatar.includes('pravatar.cc') ? (
@@ -626,13 +508,13 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                                       className="w-12 h-12 rounded-2xl object-cover ring-4 ring-primary/10 shadow-lg"
                                     />
                                   ) : (
-                                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center font-black text-white text-xl shadow-lg">
+                                    <div className="grid size-12 place-items-center rounded-full bg-primary text-xl font-bold text-primary-content">
                                       {testimonial.author?.[0]?.toUpperCase() || 'U'}
                                     </div>
                                   )}
                                   <div>
                                     <div className="font-bold text-lg text-base-content leading-tight">{testimonial.author}</div>
-                                    <div className="text-xs text-base-content/30 font-semibold">{testimonial.date}</div>
+                                    <div className="text-xs text-(--camp-muted) font-semibold">{testimonial.date}</div>
                                   </div>
                                 </div>
                               </div>
@@ -647,7 +529,7 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
                         </div>
                       ) : (
                         <div className="text-center py-12 bg-base-200/20 rounded-3xl border-2 border-dashed border-base-200">
-                          <p className="text-base-content/40 font-medium">
+                          <p className="text-(--camp-muted) font-medium">
                             {testimonialsLang === 'es' ? 'Aún no hay testimonios para este producto.' : testimonialsLang === 'en' ? 'No testimonials for this product yet.' : 'Ainda não há depoimentos para este produto.'}
                           </p>
                         </div>
@@ -665,6 +547,8 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
       <AnimatePresence>
         {isFullscreen && (
           <motion.div
+            role="dialog"
+            aria-label={t('acc_full_photo', lang)}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -672,8 +556,10 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
             onClick={() => setIsFullscreen(false)}
           >
             <button
+              ref={closeFullscreenButton}
               onClick={() => setIsFullscreen(false)}
               className="absolute top-6 right-6 z-[210] btn btn-circle btn-ghost text-white hover:bg-white/10"
+              aria-label={t('acc_close', lang)}
             >
               <X className="w-8 h-8" />
             </button>
@@ -684,13 +570,16 @@ export default function AccommodationCard({ accommodation, index = 0 }: Props) {
               exit={{ scale: 0.9, opacity: 0 }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
               src={acc.images[modalImageIndex]}
-              alt={acc.name}
+              alt={acc.name} onError={event => handlePhotoError(event.currentTarget)}
               className="max-w-full max-h-full object-contain shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             />
           </motion.div>
         )}
       </AnimatePresence>
+      {bookingOpen && (
+        <ReservationDialog accommodation={acc} lang={lang} initialDates={stayDates} onClose={() => setBookingOpen(false)} />
+      )}
     </>
   );
 }

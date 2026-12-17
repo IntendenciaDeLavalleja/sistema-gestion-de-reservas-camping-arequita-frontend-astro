@@ -1,68 +1,22 @@
-# Camping Arequita Web + Backend
+# Camping Arequita · Frontend
 
-Portal público en Astro + React y backend en Flask para catálogo, pre-reservas, panel admin con 2FA/captcha y gestión de medios en MinIO.
+Portal público del Camping Arequita en Astro y React. Consulta el catálogo y la disponibilidad por noche. Las pre-reservas retienen cupo durante 24 horas y Recepción confirma el pago.
 
-## Stack
+## Desarrollo
 
-- Frontend: Astro, React, Tailwind, DaisyUI, Zod, React Hook Form
-- Backend: Flask, SQLAlchemy, Flask-Login, Flask-WTF, Flask-Mail, MinIO, MariaDB
-- Seguridad: Login admin con captcha + doble factor, rate limiting y auditoría para super admin
-
-## Puesta en marcha
-
-### 1) Frontend
+Usá Node.js 24 LTS e instalá las dependencias del archivo de bloqueo.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Variable opcional para apuntar a otro backend:
+Configurá `PUBLIC_API_URL` en `.env` con la URL del backend y el sufijo `/api`. Para el desarrollo local, usá `http://localhost:5000/api`.
+
+## Compilación y despliegue
 
 ```bash
-PUBLIC_API_BASE_URL=http://localhost:5000/api
+npm run build
 ```
 
-### 2) Backend
-
-```bash
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-Crear `.env` en `backend/` y configurar:
-
-- `DATABASE_URI` (MariaDB)
-- `SECRET_KEY`
-- `MAIL_*`
-- `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET_NAME`, `MINIO_PUBLIC_URL`
-
-Inicialización:
-
-```bash
-flask db upgrade
-flask seed-data
-flask create-admin admin admin@arequita.com password true
-flask run
-```
-
-## Endpoints principales
-
-- `GET /api/public/services`
-- `GET /api/public/hero-images`
-- `GET /api/public/testimonios`
-- `GET /api/public/reviews` (alias temporal de compatibilidad)
-- `POST /api/public/pre-reservations`
-- `GET /api/public/pre-reservations/confirm?token=...`
-- `POST /api/public/suggestions`
-
-## Panel admin
-
-- `/admin/login` (captcha + 2FA)
-- `/admin/camping/services`
-- `/admin/camping/testimonios`
-- `/admin/camping/pre-reservations`
-- `/admin/camping/media-cleanup`
-- `/admin/audit-logs` (solo super admin)
+Pasá `PUBLIC_API_URL` como variable de compilación o argumento del Dockerfile. La imagen sirve el sitio estático con Nginx. El [repositorio del backend](https://github.com/IntendenciaDeLavalleja/sistema-gestion-de-reservas-camping-arequita-backend-flask) documenta la puesta en marcha, la migración y la verificación de la API.

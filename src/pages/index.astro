@@ -1,16 +1,49 @@
 ---
+import { getImage } from "astro:assets";
+import type { ImageMetadata } from "astro";
 import Layout from "../layouts/Layout.astro";
 import Hero from "../components/Hero";
 import FeaturedAccommodations from "../components/FeaturedAccommodations";
-import Services from "../components/Services";
+import Services, { type ServiceImage, type ServiceKey } from "../components/Services";
 import Testimonials from "../components/Testimonials";
 import SuggestionForm from "../components/SuggestionForm";
+import poolOpen from "../img/servicios/Piscina.webp";
+import poolCovered from "../img/servicios/Piscina-Techada.webp";
+import playground from "../img/servicios/Infantiles.webp";
+import electricity from "../img/servicios/Electricidad.webp";
+import parks from "../img/servicios/Paseos.webp";
+import bbq from "../img/servicios/Parrilleros.webp";
+import wifi from "../img/servicios/Wifi.webp";
+import parking from "../img/servicios/Estacionamiento.webp";
+
+const servicePhotos = {
+	pool_open: poolOpen,
+	pool_covered: poolCovered,
+	playground,
+	electricity,
+	parks,
+	bbq,
+	wifi,
+	parking,
+} satisfies Record<ServiceKey, ImageMetadata>;
+
+const serviceImages = Object.fromEntries(await Promise.all(
+	Object.entries(servicePhotos).map(async ([key, src]) => {
+		const image = await getImage({ src, format: "webp", width: 640, widths: [320, 640, 960, 1280] });
+		return [key, {
+			src: image.src,
+			srcSet: image.srcSet.attribute,
+			width: 640,
+			height: Math.round(640 * src.height / src.width),
+		}];
+	})
+)) as Record<ServiceKey, ServiceImage>;
 ---
 
 <Layout title="Camping Arequita | Naturaleza, Confort y Aventura en Lavalleja">
 	<Hero client:load />
 	<FeaturedAccommodations client:load />
-	<Services client:load />
+	<Services client:load images={serviceImages} />
 	<Testimonials client:load />
 	<SuggestionForm client:load />
 </Layout>

@@ -1,22 +1,35 @@
 import axios from 'axios';
 import type { Accommodation, Testimonial } from '../data/accommodations';
+import type { Language } from '../stores/language';
+import type { StayDates } from './rentalDates';
 
 // PUBLIC_API_URL is the canonical variable (e.g. https://api.campingarequita.uy/api).
 // PUBLIC_API_BASE_URL is kept for backward compatibility.
 // In production, set PUBLIC_API_URL as a build arg in Coolify/Docker.
-const API_BASE_URL =
+export const API_BASE_URL = (
   import.meta.env.PUBLIC_API_URL ||
   import.meta.env.PUBLIC_API_BASE_URL ||
-  'http://localhost:5000/api';
+  'http://localhost:5000/api'
+).replace(/\/+$/, '');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
 });
 
+function resolveImageUrl(source: string) {
+  const pageUrl = typeof window === 'undefined' ? undefined : window.location.href;
+  if (source.startsWith('/') && URL.canParse(API_BASE_URL, pageUrl)) {
+    return new URL(source, new URL(API_BASE_URL, pageUrl)).href;
+  }
+  return source;
+}
+
 export const fetchHeroImages = async (): Promise<string[]> => {
   try {
-    const response = await api.get('/public/hero-images');
-    return response.data;
+    const response = await api.get<string[]>('/public/hero-images');
+    return Array.isArray(response.data)
+      ? response.data.filter((source) => typeof source === 'string' && source.length > 0).map(resolveImageUrl)
+      : [];
   } catch (error) {
     console.error('Error fetching hero images:', error);
     return [];
@@ -24,15 +37,15 @@ export const fetchHeroImages = async (): Promise<string[]> => {
 };
 
 export const fetchServices = async (lang: string = 'es', query: string = '', type: string = 'all'): Promise<Accommodation[]> => {
-  try {
-    const response = await api.get('/public/services', {
-      params: { lang, q: query, type },
-    });
-    return response.data;
-  } catch (error) {
-    console.error('Error fetching services:', error);
-    return [];
-  }
+  const response = await api.get<Accommodation[]>('/public/services', {
+    params: { lang, q: query, type },
+    timeout: 12000,
+  });
+  if (!Array.isArray(response.data)) throw new Error('Catálogo inválido');
+  return response.data.map((service) => ({
+    ...service,
+    images: (service.images ?? []).map(resolveImageUrl),
+  }));
 };
 
 export const fetchFeaturedServices = async (lang: string = 'es'): Promise<Accommodation[]> => {
@@ -89,10 +102,95 @@ export const fetchTestimonials = async (
   }
 };
 
-export const createPreReservation = async (data: any) => {
-  const response = await api.post('/public/pre-reservations', data);
+export interface ServiceAvailability {
+  service_id: number;
+  capacity: number;
+  total_units: number;
+  bookable_units: number;
+  available_units: number;
+  price: number;
+  currency: string;
+  days: { date: string; available_units: number }[];
+}
+
+export async function fetchAvailability(dates: StayDates, options: {
+  lang: Language;
+  serviceId?: string;
+  signal?: AbortSignal;
+}) {
+  const { lang, serviceId, signal } = options;
+  const response = await api.get<{ services: ServiceAvailability[] }>('/public/availability', {
+    params: { start_date: dates.start, end_date: dates.end, service_id: serviceId, lang },
+    signal, timeout: 12000,
+  });
+  return response.data.services;
+}
+
+interface PreReservationRequest {
+  request_id?: string;
+  expected_rate?: number;
+  expected_currency?: string;
+  service_id: number;
+  full_name: string;
+  email: string;
+  phone: string;
+  guests: number;
+  check_in: string;
+  check_out: string;
+  notes?: string;
+  lang: Language;
+}
+
+export const isReservationConflict = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.status === 409;
+
+export interface BookingReceipt {
+  estimated_total: number;
+  currency: string;
+  code: string;
+  expires_at: string;
+  email_sent: boolean;
+  payment_phone: string;
+  payment_email: string | null;
+}
+
+export const createPreReservation = async (data: PreReservationRequest) => {
+  const response = await api.post<BookingReceipt>('/public/pre-reservations', data, { timeout: 30000 });
   return response.data;
 };
+
+// Mantener la búsqueda y los calendarios abiertos al día, incluso al volver de otra pestaña.
+export function watchAvailability(
+  dates: StayDates,
+  options: { lang: Language; serviceId?: string },
+  onResult: (results: ServiceAvailability[]) => void,
+  onError: () => void,
+) {
+  let active: AbortController | undefined;
+  // No desmontar la tarjeta que contiene el formulario o el comprobante de una reserva.
+  const paused = () => !options.serviceId && document.querySelector('dialog.rental-dialog[open]');
+  function refresh() {
+    if (document.hidden || paused()) return;
+    active?.abort();
+    const controller = new AbortController();
+    active = controller;
+    void fetchAvailability(dates, { ...options, signal: controller.signal })
+      .then(results => { if (!controller.signal.aborted && !paused()) onResult(results); })
+      .catch(() => { if (!controller.signal.aborted && !paused()) onError(); });
+  }
+  refresh();
+  const timer = window.setInterval(refresh, 30000);
+  document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('close', refresh, true);
+  window.addEventListener('pageshow', refresh);
+  return () => {
+    active?.abort();
+    window.clearInterval(timer);
+    document.removeEventListener('visibilitychange', refresh);
+    document.removeEventListener('close', refresh, true);
+    window.removeEventListener('pageshow', refresh);
+  };
+}
 
 export const createSuggestion = async (data: any) => {
   const response = await api.post('/public/suggestions', data);
@@ -101,11 +199,11 @@ export const createSuggestion = async (data: any) => {
 
 // -------------------------------------------------------
 // Aliases semánticos para uso interno y legibilidad
-// Las imágenes vienen como URLs completas desde el backend.
-// No modificar ni reconstruir las URLs aquí.
+// Las fotos locales se resuelven en el origen de la API.
+// Las URLs completas de MinIO se usan tal como las devuelve el backend.
 // -------------------------------------------------------
 
-/** Imágenes del carrusel hero. Devuelve URLs públicas completas de MinIO. */
+/** Imágenes públicas del carrusel de portada. */
 export const getHeroImages = fetchHeroImages;
 
 /** Servicios de tipo cabaña. */

@@ -3,7 +3,7 @@
 # Astro/Vite bakes PUBLIC_* env vars at compile time.
 # Pass PUBLIC_API_URL as a build arg in Coolify/Docker.
 # =======================================================
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 

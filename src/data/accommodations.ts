@@ -34,4 +34,3 @@ export interface Testimonial {
 }
 
 export const testimonials: Testimonial[] = [];
-export const heroImages: string[] = [];

@@ -13,9 +13,3 @@ const seoImage = typeof headerImage === 'string' ? headerImage : headerImage.src
 <Layout title={seoTitle} description={seoDescription} keywords={seoKeywords} image={seoImage}>
 	<SentiLavallejaPage client:load />
 </Layout>
-
-<style>
-	:global(html) {
-		scroll-behavior: smooth;
-	}
-</style>

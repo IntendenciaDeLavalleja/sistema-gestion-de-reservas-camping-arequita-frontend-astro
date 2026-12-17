@@ -1,4 +1,4 @@
-import React from 'react';
+import { useId } from 'react';
 import { useStore } from '@nanostores/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,19 +12,20 @@ import { createSuggestion } from '../lib/campingApi';
 
 const schema = z.object({
   name: z.string().min(2, 'Min 2 characters').max(100, 'Max 100 characters'),
-  email: z.string().email('Invalid email').max(150, 'Max 150 characters'),
-  confirmEmail: z.string().email('Invalid email').max(150, 'Max 150 characters'),
+  email: z.email('Invalid email').max(150, 'Max 150 characters'),
+  confirmEmail: z.email('Invalid email').max(150, 'Max 150 characters'),
   category: z.string().min(1, 'Required').max(50),
   message: z.string().min(10, 'Min 10 characters').max(2000, 'Max 2000 characters'),
 }).refine((data) => data.email === data.confirmEmail, {
-  message: "Emails don't match",
+  error: "Emails don't match",
   path: ["confirmEmail"],
 });
 
 type FormData = z.infer<typeof schema>;
 
 export default function SuggestionForm() {
-  const lang = useStore($language);
+  const lang = useStore($language, { ssr: 'initial' });
+  const formId = useId();
   const {
     register,
     handleSubmit,
@@ -41,8 +42,8 @@ export default function SuggestionForm() {
         duration: 5000,
         style: {
           borderRadius: '16px',
-          background: 'var(--fallback-b1,oklch(var(--b1)))',
-          color: 'var(--fallback-bc,oklch(var(--bc)))',
+          background: 'var(--color-base-100)',
+          color: 'var(--color-base-content)',
         },
       });
       reset();
@@ -59,44 +60,33 @@ export default function SuggestionForm() {
   ];
 
   return (
-    <section id="contact" className="py-24 bg-base-200/50 relative overflow-hidden">
-      {/* Background Decoration */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl" />
-      <div className="absolute bottom-0 left-0 w-96 h-96 bg-secondary/5 rounded-full translate-y-1/2 -translate-x-1/2 blur-3xl" />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid lg:grid-cols-2 gap-16 items-center">
+    <section id="contact" className="camp-section camp-section-tint" tabIndex={-1}>
+      <div className="camp-shell">
+        <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-16">
           {/* Left: Info */}
           <motion.div
-            initial={{ opacity: 0, x: -40 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
           >
-            <span className="text-primary font-semibold text-sm uppercase tracking-widest">
-              {t('sug_title', lang)}
-            </span>
-            <h2 className="text-4xl sm:text-5xl font-bold text-base-content mt-3 mb-6">
-              {t('sug_title', lang)}
-            </h2>
-            <p className="text-base-content/60 text-lg leading-relaxed mb-8">
-              {t('sug_subtitle', lang)}
-            </p>
+            <h2 className="camp-section-title">{t('sug_title', lang)}</h2>
+            <p className="camp-section-copy mb-8">{t('sug_subtitle', lang)}</p>
 
             {/* Decorative Cards */}
             <div className="space-y-4">
               <motion.div
                 whileHover={{ x: 10 }}
-                className="flex items-center gap-4 bg-base-100 rounded-2xl p-4 shadow-md border border-base-200"
+                className="camp-card flex items-center gap-4 p-4"
               >
                 <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
                   <MessageSquare className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h4 className="font-semibold text-base-content">
+                  <h3 className="font-semibold text-base-content">
                     {lang === 'es' ? 'Tu opinión importa' : lang === 'en' ? 'Your opinion matters' : lang === 'pt' ? 'Sua opinião importa' : '你的意见很重要'}
-                  </h4>
-                  <p className="text-sm text-base-content/50">
+                  </h3>
+                  <p className="text-sm text-(--camp-muted)">
                     {lang === 'es'
                       ? 'Cada sugerencia es revisada por nuestro equipo'
                       : lang === 'en'
@@ -110,16 +100,16 @@ export default function SuggestionForm() {
 
               <motion.div
                 whileHover={{ x: 10 }}
-                className="flex items-center gap-4 bg-base-100 rounded-2xl p-4 shadow-md border border-base-200"
+                className="camp-card flex items-center gap-4 p-4"
               >
-                <div className="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center">
-                  <Sparkles className="w-6 h-6 text-secondary" />
+                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+                  <Sparkles className="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h4 className="font-semibold text-base-content">
+                  <h3 className="font-semibold text-base-content">
                     {lang === 'es' ? 'Mejoramos constantemente' : lang === 'en' ? 'We constantly improve' : lang === 'pt' ? 'Melhoramos constantemente' : '我们持续改进'}
-                  </h4>
-                  <p className="text-sm text-base-content/50">
+                  </h3>
+                  <p className="text-sm text-(--camp-muted)">
                     {lang === 'es'
                       ? 'Implementamos las mejores ideas de nuestros visitantes'
                       : lang === 'en'
@@ -135,21 +125,22 @@ export default function SuggestionForm() {
 
           {/* Right: Form */}
           <motion.div
-            initial={{ opacity: 0, x: 40 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.2 }}
           >
             <form
               onSubmit={handleSubmit(onSubmit)}
-              className="bg-base-100 rounded-3xl p-8 shadow-xl border border-base-200 space-y-5"
+              className="camp-card space-y-5 p-5 sm:p-8"
             >
               {/* Name */}
               <div className="form-control">
-                <label className="label">
+                <label className="label" htmlFor={`${formId}-name`}>
                   <span className="label-text font-medium">{t('sug_name', lang)}</span>
                 </label>
                 <input
+                  id={`${formId}-name`}
                   {...register('name')}
                   type="text"
                   placeholder={t('sug_name', lang)}
@@ -164,10 +155,11 @@ export default function SuggestionForm() {
 
               {/* Email */}
               <div className="form-control">
-                <label className="label">
+                <label className="label" htmlFor={`${formId}-email`}>
                   <span className="label-text font-medium">{t('sug_email', lang)}</span>
                 </label>
                 <input
+                  id={`${formId}-email`}
                   {...register('email')}
                   type="email"
                   placeholder={t('sug_email', lang)}
@@ -182,10 +174,11 @@ export default function SuggestionForm() {
 
               {/* Confirm Email */}
               <div className="form-control">
-                <label className="label">
+                <label className="label" htmlFor={`${formId}-confirm-email`}>
                   <span className="label-text font-medium">{t('sug_confirm_email', lang)}</span>
                 </label>
                 <input
+                  id={`${formId}-confirm-email`}
                   {...register('confirmEmail')}
                   type="email"
                   placeholder={t('sug_confirm_email', lang)}
@@ -202,10 +195,11 @@ export default function SuggestionForm() {
 
               {/* Category */}
               <div className="form-control">
-                <label className="label">
+                <label className="label" htmlFor={`${formId}-category`}>
                   <span className="label-text font-medium">{t('sug_category', lang)}</span>
                 </label>
                 <select
+                  id={`${formId}-category`}
                   {...register('category')}
                   className={`select select-bordered w-full rounded-xl ${
                     errors.category ? 'select-error' : ''
@@ -225,10 +219,11 @@ export default function SuggestionForm() {
 
               {/* Message */}
               <div className="form-control">
-                <label className="label">
+                <label className="label" htmlFor={`${formId}-message`}>
                   <span className="label-text font-medium">{t('sug_message', lang)}</span>
                 </label>
                 <textarea
+                  id={`${formId}-message`}
                   {...register('message')}
                   placeholder={t('sug_message', lang)}
                   rows={4}
@@ -247,7 +242,7 @@ export default function SuggestionForm() {
                 whileTap={{ scale: 0.98 }}
                 type="submit"
                 disabled={isSubmitting}
-                className="btn btn-primary btn-block rounded-2xl h-14 text-lg shadow-lg shadow-primary/30"
+                className="camp-action camp-action-primary w-full"
               >
                 {isSubmitting ? (
                   <span className="loading loading-spinner" />
