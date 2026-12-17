@@ -6,11 +6,12 @@ import { $language } from '../stores/language';
 import { t } from '../i18n/translations';
 import type { AccommodationType } from '../data/accommodations';
 import type { Accommodation } from '../data/accommodations';
-import { watchAvailability, fetchServices, type ServiceAvailability } from '../lib/campingApi';
+import { watchAvailability, watchInventory, fetchServices, type ServiceAvailability } from '../lib/campingApi';
 import { campingToday, countNights, EMPTY_STAY, formatDay, MAX_STAY_NIGHTS, validDay, type StayDates } from '../lib/rentalDates';
 import { rentalCopy } from '../i18n/rental';
 import AccommodationCard from './AccommodationCard';
 import StayCalendar from './StayCalendar';
+import AvailabilityNotice from './AvailabilityNotice';
 
 export default function SearchPage() {
   const lang = useStore($language, { ssr: 'initial' });
@@ -69,24 +70,15 @@ export default function SearchPage() {
   }
 
   useEffect(() => {
-    let mounted = true;
     setCatalogStatus('loading');
-    fetchServices(lang)
-      .then((apiServices) => {
-        if (!mounted) return;
+    return watchInventory(
+      signal => fetchServices(lang, '', 'all', signal),
+      apiServices => {
         setServices(apiServices);
         setCatalogStatus('loaded');
-      })
-      .catch(() => {
-        if (mounted) {
-          setServices([]);
-          setCatalogStatus('failed');
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
+      },
+      () => setCatalogStatus('failed'),
+    );
   }, [lang, catalogRetry]);
 
   const types: { value: AccommodationType | 'all'; label: string }[] = [
@@ -118,8 +110,8 @@ export default function SearchPage() {
     // Price range
     results = results.filter((a) => a.price >= priceRange[0] && a.price <= priceRange[1]);
 
-    if (dates.end) {
-      const units = new Map(openSlots?.results?.map((service) => [String(service.service_id), service.available_units]));
+    if (dates.end && openSlots?.results) {
+      const units = new Map(openSlots.results.map((service) => [String(service.service_id), service.available_units]));
       results = results.flatMap((service) => {
         const available = units.get(String(service.id)) ?? 0;
         return available > 0 ? [{ ...service, available }] : [];
@@ -300,12 +292,14 @@ export default function SearchPage() {
             <p>{catalogStatus === 'failed' ? copy.connection : t('loading', lang)}</p>
             {catalogStatus === 'failed' && <button type="button" className="rental-text-button" onClick={() => setCatalogRetry(value => value + 1)}>{copy.retry}</button>}
           </div>
-        ) : dates.end && !openSlots?.results ? (
+        ) : dates.end && !openSlots ? (
           <div className="rental-search-status" role="status">
-            <p>{openSlots ? copy.connection : copy.checking}</p>
-            {openSlots && <button type="button" className="rental-text-button" onClick={() => setAvailabilityRetry((value) => value + 1)}>{copy.retry}</button>}
+            <p>{copy.checking}</p>
           </div>
         ) : <>
+        {dates.end && !openSlots?.results && (
+          <AvailabilityNotice lang={lang} showCatalog onRetry={() => setAvailabilityRetry(value => value + 1)} />
+        )}
         {/* Results Count */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -323,7 +317,8 @@ export default function SearchPage() {
         {filtered.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((acc, i) => (
-              <AccommodationCard key={acc.id} accommodation={acc} index={i} stayDates={dates.end ? dates : undefined} />
+              <AccommodationCard key={acc.id} accommodation={acc} index={i} stayDates={dates.end ? dates : undefined}
+                datesVerified={Boolean(dates.end && openSlots?.results)} />
             ))}
           </div>
         ) : (

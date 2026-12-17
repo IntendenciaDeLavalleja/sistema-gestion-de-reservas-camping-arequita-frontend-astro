@@ -13,16 +13,17 @@ import { rentalCopy } from '../i18n/rental';
 import cabinPhoto from '../img/senti-lavalleja/Cabanas.webp';
 import campingPhoto from '../img/senti-lavalleja/Parcelas.webp';
 import motorhomePhoto from '../img/senti-lavalleja/Motorhome.webp';
-import { formatPrice, type StayDates } from '../lib/rentalDates';
+import { campingToday, formatPrice, type StayDates } from '../lib/rentalDates';
 import ReservationDialog from './ReservationDialog';
 
 interface Props {
   accommodation: Accommodation;
   index?: number;
   stayDates?: StayDates;
+  datesVerified?: boolean;
 }
 
-export default function AccommodationCard({ accommodation, index = 0, stayDates }: Props) {
+export default function AccommodationCard({ accommodation, index = 0, stayDates, datesVerified = false }: Props) {
   const lang = useStore($language, { ssr: 'initial' });
   const testimonialsLang = lang === 'zh' ? 'es' : lang;
   const [imageIndex, setImageIndex] = useState(0);
@@ -74,6 +75,10 @@ export default function AccommodationCard({ accommodation, index = 0, stayDates 
   const acc = accommodation.images.length ? accommodation : { ...accommodation, images: [fallback] };
   const availabilityLabel = acc.available === 1 && (lang === 'es' || lang === 'pt')
     ? (lang === 'es' ? 'disponible' : 'disponível') : t('acc_available', lang);
+  const copy = rentalCopy[lang];
+  const period = datesVerified ? '' : acc.availability_date === campingToday() ? copy.today : copy.general;
+  const stock = acc.available > 0 ? `${acc.available} ${availabilityLabel}` : copy.occupied;
+  const availabilityText = period ? `${period} · ${stock}` : stock;
   const priceLabel = formatPrice(acc.price, acc.currency, lang);
   function handlePhotoError(image: HTMLImageElement) {
     if (image.getAttribute('src') !== fallback) image.src = fallback;
@@ -218,14 +223,12 @@ export default function AccommodationCard({ accommodation, index = 0, stayDates 
           </h3>
 
           {/* Capacity & Availability */}
-          <div className="flex items-center gap-3 text-sm text-(--camp-muted) mb-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-(--camp-muted) mb-3">
             <span className="flex items-center gap-1">
               <Users className="w-3.5 h-3.5" />
               {acc.capacity} {t('acc_persons', lang)}
             </span>
-            {stayDates?.end && (
-              <span className="text-(--camp-accent) font-medium">{acc.available} {availabilityLabel}</span>
-            )}
+            <span className={acc.available > 0 ? 'text-(--camp-accent) font-semibold' : 'font-medium'}>{availabilityText}</span>
           </div>
 
           {/* Amenities Preview */}
@@ -410,12 +413,10 @@ export default function AccommodationCard({ accommodation, index = 0, stayDates 
                         <div className="badge badge-primary badge-outline font-bold">
                           {typeLabels[acc.type]}
                         </div>
-                        {stayDates?.end && (
-                          <div className="flex items-center gap-1 text-(--camp-accent) font-bold bg-(--camp-tint) px-2 py-1 rounded-lg">
-                            <Check className="w-4 h-4" />
-                            <span>{acc.available} {availabilityLabel}</span>
-                          </div>
-                        )}
+                        <div className="flex items-center gap-1 text-(--camp-accent) font-bold bg-(--camp-tint) px-2 py-1 rounded-lg">
+                          {acc.available > 0 && <Check className="w-4 h-4" aria-hidden="true" />}
+                          <span>{availabilityText}</span>
+                        </div>
                       </div>
                       <h2 className="camp-heading mb-2">
                         {acc.name}

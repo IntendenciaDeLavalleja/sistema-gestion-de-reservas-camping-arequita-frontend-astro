@@ -17,6 +17,7 @@ export interface Accommodation {
   currency: string;
   capacity: number;
   available: number;
+  availability_date?: string;
   total: number;
   images: string[];
   amenities: Amenity[];

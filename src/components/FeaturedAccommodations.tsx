@@ -4,31 +4,16 @@ import { ArrowRight } from 'lucide-react';
 import { $language } from '../stores/language';
 import { t } from '../i18n/translations';
 import type { Accommodation } from '../data/accommodations';
-import { fetchFeaturedServices } from '../lib/campingApi';
+import { fetchFeaturedServices, watchInventory } from '../lib/campingApi';
 import AccommodationCard from './AccommodationCard';
 
 export default function FeaturedAccommodations() {
   const lang = useStore($language, { ssr: 'initial' });
   const [featured, setFeatured] = useState<Accommodation[]>([]);
 
-  useEffect(() => {
-    let mounted = true;
-    fetchFeaturedServices(lang)
-      .then((items) => {
-        if (mounted) {
-          setFeatured(items);
-        }
-      })
-      .catch(() => {
-        if (mounted) {
-          setFeatured([]);
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [lang]);
+  useEffect(() => watchInventory(
+    signal => fetchFeaturedServices(lang, signal), setFeatured, () => setFeatured([]),
+  ), [lang]);
 
   return (
     <section id="accommodations" className="camp-section" tabIndex={-1}>

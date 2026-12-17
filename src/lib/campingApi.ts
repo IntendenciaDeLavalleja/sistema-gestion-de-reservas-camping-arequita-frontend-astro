@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type { Accommodation, Testimonial } from '../data/accommodations';
 import type { Language } from '../stores/language';
-import type { StayDates } from './rentalDates';
+import { addDays, countNights, type StayDates } from './rentalDates';
 
 // PUBLIC_API_URL is the canonical variable (e.g. https://api.campingarequita.uy/api).
 // PUBLIC_API_BASE_URL is kept for backward compatibility.
@@ -36,10 +36,11 @@ export const fetchHeroImages = async (): Promise<string[]> => {
   }
 };
 
-export const fetchServices = async (lang: string = 'es', query: string = '', type: string = 'all'): Promise<Accommodation[]> => {
+export const fetchServices = async (lang: string = 'es', query: string = '', type: string = 'all', signal?: AbortSignal): Promise<Accommodation[]> => {
   const response = await api.get<Accommodation[]>('/public/services', {
     params: { lang, q: query, type },
     timeout: 12000,
+    signal,
   });
   if (!Array.isArray(response.data)) throw new Error('Catálogo inválido');
   return response.data.map((service) => ({
@@ -48,8 +49,8 @@ export const fetchServices = async (lang: string = 'es', query: string = '', typ
   }));
 };
 
-export const fetchFeaturedServices = async (lang: string = 'es'): Promise<Accommodation[]> => {
-  const services = await fetchServices(lang);
+export const fetchFeaturedServices = async (lang: string = 'es', signal?: AbortSignal): Promise<Accommodation[]> => {
+  const services = await fetchServices(lang, '', 'all', signal);
   const featured = services.filter(s => s.featured);
   // Si no hay destacados, mostrar los primeros 3 para que la sección no quede vacía
   return featured.length > 0 ? featured : services.slice(0, 3);
@@ -119,11 +120,24 @@ export async function fetchAvailability(dates: StayDates, options: {
   signal?: AbortSignal;
 }) {
   const { lang, serviceId, signal } = options;
-  const response = await api.get<{ services: ServiceAvailability[] }>('/public/availability', {
+  const { data } = await api.get<{ start_date: string; end_date: string; services: ServiceAvailability[] }>('/public/availability', {
     params: { start_date: dates.start, end_date: dates.end, service_id: serviceId, lang },
     signal, timeout: 12000,
   });
-  return response.data.services;
+  // Un error de versión, de proxy o una respuesta incompleta no indican que se agotaron los cupos.
+  const nights = countNights(dates.start, dates.end);
+  const validUnits = (n: number) => Number.isInteger(n) && n >= 0;
+  if (data?.start_date !== dates.start || data.end_date !== dates.end || !Array.isArray(data.services)
+    || (serviceId != null && (data.services.length !== 1 || String(data.services[0]?.service_id) !== String(serviceId)))
+    || data.services.some(service =>
+      !Number.isInteger(service.service_id) || !validUnits(service.bookable_units)
+      || !validUnits(service.available_units) || !Array.isArray(service.days) || service.days.length !== nights
+      || service.days.some((day, i) => day.date !== addDays(dates.start, i)
+        || !validUnits(day.available_units) || day.available_units > service.bookable_units)
+      || Math.min(...service.days.map(day => day.available_units)) !== service.available_units)) {
+    throw new Error('Respuesta de disponibilidad inválida');
+  }
+  return data.services;
 }
 
 interface PreReservationRequest {
@@ -166,15 +180,26 @@ export function watchAvailability(
   onResult: (results: ServiceAvailability[]) => void,
   onError: () => void,
 ) {
+  return watchInventory(
+    signal => fetchAvailability(dates, { ...options, signal }), onResult, onError, options.serviceId != null,
+  );
+}
+
+export function watchInventory<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  onResult: (result: T) => void,
+  onError: () => void,
+  insideDialog = false,
+) {
   let active: AbortController | undefined;
   // No desmontar la tarjeta que contiene el formulario o el comprobante de una reserva.
-  const paused = () => !options.serviceId && document.querySelector('dialog.rental-dialog[open]');
+  const paused = () => !insideDialog && document.querySelector('dialog.rental-dialog[open]');
   function refresh() {
     if (document.hidden || paused()) return;
     active?.abort();
     const controller = new AbortController();
     active = controller;
-    void fetchAvailability(dates, { ...options, signal: controller.signal })
+    void load(controller.signal)
       .then(results => { if (!controller.signal.aborted && !paused()) onResult(results); })
       .catch(() => { if (!controller.signal.aborted && !paused()) onError(); });
   }

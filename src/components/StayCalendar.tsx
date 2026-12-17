@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { rentalCopy } from '../i18n/rental';
-import { t } from '../i18n/translations';
 import { watchAvailability } from '../lib/campingApi';
+import AvailabilityNotice from './AvailabilityNotice';
 import {
   addDays, campingToday, countNights, formatDay, MAX_STAY_NIGHTS, monthStart, shiftMonth, weekday, type StayDates,
 } from '../lib/rentalDates';
@@ -13,12 +13,14 @@ type Props = {
   onChange: (dates: StayDates) => void;
   lang: Language;
   serviceId?: string;
+  onCheckFailed?: (failed: boolean) => void;
+  onRetry?: () => void;
 };
 
 const weekRows = [0, 1, 2, 3, 4, 5];
 const weekdays = [0, 1, 2, 3, 4, 5, 6];
 
-export default function StayCalendar({ dates, onChange, lang, serviceId }: Props) {
+export default function StayCalendar({ dates, onChange, lang, serviceId, onCheckFailed, onRetry }: Props) {
   const copy = rentalCopy[lang];
   const [today] = useState(campingToday);
   const [month, setMonth] = useState(() => monthStart(dates.start || today));
@@ -29,7 +31,6 @@ export default function StayCalendar({ dates, onChange, lang, serviceId }: Props
   const [noBookableUnits, setNoBookableUnits] = useState(false);
   const [loadedWindow, setLoadedWindow] = useState('');
   const [failedWindow, setFailedWindow] = useState('');
-  const [retry, setRetry] = useState(0);
   const grid = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef(false);
   const calendarId = useId();
@@ -40,9 +41,13 @@ export default function StayCalendar({ dates, onChange, lang, serviceId }: Props
   const startOfQuery = choosingEnd && dates.start < browseStart ? dates.start : browseStart;
   const maximumEnd = addDays(startOfQuery, MAX_STAY_NIGHTS);
   const endOfQuery = endOfWindow > maximumEnd ? maximumEnd : endOfWindow;
-  const windowKey = startOfQuery + '/' + endOfQuery;
+  const windowKey = serviceId + '/' + startOfQuery + '/' + endOfQuery;
   const calendarLoading = serviceId && loadedWindow !== windowKey && failedWindow !== windowKey;
   const calendarError = serviceId && failedWindow === windowKey;
+
+  useEffect(() => {
+    onCheckFailed?.(Boolean(calendarError));
+  }, [calendarError, onCheckFailed]);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 48rem)');
@@ -59,15 +64,12 @@ export default function StayCalendar({ dates, onChange, lang, serviceId }: Props
         setFailedWindow(windowKey);
         return;
       }
-      setUnitsByDay((previous) => ({
-        ...previous,
-        ...Object.fromEntries(service.days.map((day) => [day.date, day.available_units])),
-      }));
+      setUnitsByDay(Object.fromEntries(service.days.map((day) => [day.date, day.available_units])));
       setLoadedWindow(windowKey);
       setFailedWindow('');
       setNoBookableUnits(service.bookable_units === 0);
     }, () => setFailedWindow(windowKey));
-  }, [endOfQuery, lang, retry, serviceId, startOfQuery, windowKey]);
+  }, [endOfQuery, lang, serviceId, startOfQuery, windowKey]);
 
   useEffect(() => {
     if (pendingFocus.current) {
@@ -85,7 +87,7 @@ export default function StayCalendar({ dates, onChange, lang, serviceId }: Props
   }
 
   function available(day: string) {
-    if (day < today) return false;
+    if (day < today || calendarLoading || calendarError) return false;
     if (choosingEnd && day > dates.start) {
       return serviceId ? day <= latestCheckout : countNights(dates.start, day) <= MAX_STAY_NIGHTS;
     }
@@ -130,20 +132,15 @@ export default function StayCalendar({ dates, onChange, lang, serviceId }: Props
     onChange(choosingEnd && day > dates.start ? { ...dates, end: day } : { start: day, end: '' });
   }
 
-  const status = calendarError ? copy.connection : calendarLoading ? copy.checking
-    : noBookableUnits ? t('acc_no_vacancies', lang)
-      : dates.end ? copy.selected : choosingEnd ? copy.pickEnd : copy.pickStart;
+  if (calendarError && onRetry) return <AvailabilityNotice lang={lang} onRetry={onRetry} />;
+
+  const status = calendarLoading ? copy.checking : noBookableUnits ? copy.noneEnabled
+    : dates.end ? copy.selected : choosingEnd ? copy.pickEnd : copy.pickStart;
 
   return (
     <div className="rental-calendar" ref={grid} onPointerLeave={() => setHoverDay('')}>
       <div className="rental-calendar-nav">
         <p role="status" className="rental-caption">{status}</p>
-        {calendarError && (
-          <button type="button" className="rental-text-button" onClick={() => {
-            setFailedWindow('');
-            setRetry((attempt) => attempt + 1);
-          }}>{copy.retry}</button>
-        )}
         <div className="rental-calendar-arrows">
           <button type="button" className="rental-icon-button" aria-label={copy.previousMonth}
             disabled={month <= monthStart(today)} onClick={() => changeMonth(-1)}>

@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "check:availability": "node scripts/check-availability.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

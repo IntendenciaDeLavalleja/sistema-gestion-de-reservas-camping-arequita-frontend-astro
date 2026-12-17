@@ -44,6 +44,7 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
   const [step, setStep] = useState<'dates' | 'contact' | 'sent'>('dates');
   const [quoteState, setQuoteState] = useState<QuoteState | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [calendarOffline, setCalendarOffline] = useState(false);
   const [feedback, setFeedback] = useState<'conflict' | 'sendError' | null>(null);
   const [receipt, setReceipt] = useState<(BookingReceipt & { email: string }) | null>(null);
   const request = useRef<{ key: string; id?: string } | null>(null);
@@ -59,7 +60,7 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
   const maxGuests = rate?.capacity ?? accommodation.capacity;
   const guestCount = Number(guests);
   const validGuests = Number.isInteger(guestCount) && guestCount >= 1 && guestCount <= maxGuests;
-  const canContinue = hasRange && Boolean(rate && rate.available_units > 0) && validGuests;
+  const canContinue = !calendarOffline && hasRange && Boolean(rate && rate.available_units > 0) && validGuests;
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -165,8 +166,9 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
             <div className="rental-step-panel">
               {step === 'dates' && (
                 <>
-                  <StayCalendar key={refresh} dates={dates} onChange={changeDates} lang={lang} serviceId={accommodation.id} />
-                  <div className="rental-guest-row">
+                  <StayCalendar key={refresh} dates={dates} onChange={changeDates} lang={lang} serviceId={accommodation.id}
+                    onCheckFailed={setCalendarOffline} onRetry={() => setRefresh(value => value + 1)} />
+                  {!calendarOffline && <div className="rental-guest-row">
                     <label htmlFor={id + '-guests'}>
                       <Users size={20} aria-hidden="true" />
                       <span>{t('res_guests', lang)} <small>{copy.capacity} {maxGuests}</small></span>
@@ -176,8 +178,8 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
                       onChange={(event) => setGuests(event.target.value)}
                       aria-invalid={!validGuests || undefined}
                       aria-describedby={!validGuests ? id + '-guest-error' : undefined} />
-                  </div>
-                  {!validGuests && <p id={id + '-guest-error'} className="rental-error">{copy.guestsError}</p>}
+                  </div>}
+                  {!calendarOffline && !validGuests && <p id={id + '-guest-error'} className="rental-error">{copy.guestsError}</p>}
                   {feedback === 'conflict' && <p role="alert" className="rental-error">{copy.conflict}</p>}
                 </>
               )}
@@ -219,15 +221,15 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
                   <small>{price} {t('acc_per_night', lang)}</small>
                 </div>
               </div>
-              <dl className="rental-date-summary">
+              {(!calendarOffline || dates.start) && <dl className="rental-date-summary">
                 {(['start', 'end'] as const).map((side) => (
                   <div key={side}>
                     <dt>{copy[side]}</dt>
                     <dd>{dates[side] ? formatDay(dates[side], lang, { day: 'numeric', month: 'short', year: 'numeric' }) : copy.choose}</dd>
                   </div>
                 ))}
-              </dl>
-              {nights > 0 && (
+              </dl>}
+              {!calendarOffline && nights > 0 && (
                 <div className="rental-quote" role="status">
                   {!hasRange ? <p className="rental-error">{copy.invalidRange}</p>
                     : quote?.error ? <>
@@ -249,7 +251,7 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
         )}
       </div>
 
-      {step !== 'sent' && (
+      {step !== 'sent' && !calendarOffline && (
         <footer className="rental-dialog-actions">
           {step === 'dates' ? (
             <>
