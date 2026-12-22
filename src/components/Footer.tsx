@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react';
 import { MapPin, Phone, Mail, Heart } from 'lucide-react';
 import { $language } from '../stores/language';
 import { t } from '../i18n/translations';
+import WhatsAppLink from './WhatsAppLink';
 
 export default function Footer({ logoSrc }: { logoSrc: string }) {
   const lang = useStore($language, { ssr: 'initial' });
@@ -46,6 +47,7 @@ export default function Footer({ logoSrc }: { logoSrc: string }) {
               <Phone size={16} aria-hidden="true" />
               <a href="tel:+59844402503">+598 4440 2503</a>
             </li>
+            <li><WhatsAppLink /></li>
             <li className="flex items-start gap-2">
               <Mail size={16} aria-hidden="true" />
               <a href="mailto:info@campingarequita.uy">info@campingarequita.uy</a>

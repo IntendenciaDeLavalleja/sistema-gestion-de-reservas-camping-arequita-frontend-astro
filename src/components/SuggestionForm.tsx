@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { $language } from '../stores/language';
 import { t } from '../i18n/translations';
 import { createSuggestion } from '../lib/campingApi';
+import WhatsAppLink from './WhatsAppLink';
 
 const schema = z.object({
   name: z.string().min(2, 'Min 2 characters').max(100, 'Max 100 characters'),
@@ -71,7 +72,8 @@ export default function SuggestionForm() {
             transition={{ duration: 0.6 }}
           >
             <h2 className="camp-section-title">{t('sug_title', lang)}</h2>
-            <p className="camp-section-copy mb-8">{t('sug_subtitle', lang)}</p>
+            <p className="camp-section-copy mb-3">{t('sug_subtitle', lang)}</p>
+            <div className="mb-8 font-semibold text-(--camp-accent)"><WhatsAppLink /></div>
 
             {/* Decorative Cards */}
             <div className="space-y-4">

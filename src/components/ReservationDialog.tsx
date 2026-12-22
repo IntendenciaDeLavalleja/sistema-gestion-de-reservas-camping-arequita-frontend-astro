@@ -10,6 +10,7 @@ import { createPreReservation, watchAvailability, isReservationConflict, type Bo
 import { campingToday, countNights, EMPTY_STAY, formatDay, formatDeadline, formatPrice, MAX_STAY_NIGHTS, type StayDates } from '../lib/rentalDates';
 import type { Language } from '../stores/language';
 import StayCalendar from './StayCalendar';
+import WhatsAppLink from './WhatsAppLink';
 
 const contactSchema = z.object({
   full_name: z.string().trim().min(2).max(140),
@@ -158,7 +159,13 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
             <p className="rental-deadline">{copy.deadline.replace('{time}', formatDeadline(receipt.expires_at, lang))}</p>
             <p>{receipt.email_sent ? copy.sentHint.replace('{email}', receipt.email) : copy.mailFailed}</p>
             <p>{copy.instructions} <a href={'tel:' + receipt.payment_phone.replaceAll(' ', '')}>{receipt.payment_phone}</a>.</p>
-            {receipt.payment_email && <p>{copy.proof} <a href={'mailto:' + receipt.payment_email + '?subject=' + encodeURIComponent(receipt.code)}>{receipt.payment_email}</a></p>}
+            <div className="grid justify-items-start gap-2">
+              <p>{copy.proof}</p>
+              {receipt.payment_email && (
+                <a href={'mailto:' + receipt.payment_email + '?subject=' + encodeURIComponent(receipt.code)}>{receipt.payment_email}</a>
+              )}
+              <WhatsAppLink code={receipt.code} />
+            </div>
             <button type="button" className="rental-primary" onClick={() => dialogRef.current?.close()}>{copy.done}</button>
           </div>
         ) : (

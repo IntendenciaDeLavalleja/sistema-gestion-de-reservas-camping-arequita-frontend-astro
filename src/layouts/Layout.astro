@@ -3,6 +3,7 @@ import { ClientRouter } from 'astro:transitions';
 import { getImage } from 'astro:assets';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
+import WhatsAppLink from '../components/WhatsAppLink';
 import { Toaster } from 'react-hot-toast';
 import SEO from './seo/SEO.astro';
 import brandLogo from '../img/Logo.webp';
@@ -58,7 +59,7 @@ const logo = await getImage({ src: brandLogo, width: 96, format: 'webp' });
 		</main>
 
 		<Footer client:load logoSrc={logo.src} />
-		
-		<Toaster client:load position="bottom-right" />
+		<WhatsAppLink floating />
+		<Toaster client:load position="bottom-right" containerStyle={{ bottom: 'calc(6rem + env(safe-area-inset-bottom))' }} />
 	</body>
 </html>

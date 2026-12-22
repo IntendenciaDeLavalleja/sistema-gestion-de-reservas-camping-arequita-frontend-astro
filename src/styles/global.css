@@ -22,7 +22,9 @@
     --camp-scrim: rgb(10 24 17 / .58);
     --camp-panel-shadow: 0 15px 30px rgb(15 30 23 / .17);
     --camp-header-height: 4.5rem;
+    --camp-chat-clearance: calc(3.75rem + env(safe-area-inset-right, 0px));
     scroll-padding-block-start: calc(var(--camp-header-height) + 1rem);
+    scroll-padding-block-end: calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   :root[data-theme="forest"] {
@@ -567,6 +569,7 @@
   .camp-hero-controls {
     flex-wrap: wrap;
     gap: .125rem;
+    margin-inline-end: var(--camp-chat-clearance);
   }
 
   .camp-hero-stats {
@@ -624,6 +627,15 @@
     inline-size: 1.15rem;
     border-color: var(--camp-lime);
     background: var(--camp-lime);
+  }
+
+  @media (max-width: 26rem) {
+    .camp-hero-bottom { column-gap: .5rem; }
+    .camp-hero-marker { inline-size: 1.5rem; }
+  }
+
+  @media (max-width: 23rem) {
+    .camp-hero-services > span { display: none; }
   }
 
   @media (min-width: 48rem) {
@@ -774,6 +786,40 @@
     .camp-service-grid > .camp-service-card:nth-child(-n+2) .camp-service-media { aspect-ratio: 2 / 1; }
   }
 
+  .camp-whatsapp-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-block-size: 1.75rem;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+
+  .camp-whatsapp-link svg { flex: none; }
+  .camp-footer .camp-whatsapp-link svg { color: var(--camp-lime); }
+
+  .camp-whatsapp-float {
+    position: fixed;
+    z-index: 40;
+    inset-inline-end: calc(clamp(.875rem, 2.5vw, 1.75rem) + env(safe-area-inset-right, 0px));
+    inset-block-end: calc(clamp(.875rem, 2.5vw, 1.75rem) + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    place-items: center;
+    min-inline-size: clamp(3.125rem, 5vw, 3.5rem);
+    aspect-ratio: 1;
+    border: 2px solid white;
+    border-radius: 50%;
+    color: white;
+    background: #098549;
+    box-shadow: 0 4px 16px rgb(10 40 25 / .28);
+  }
+
+  .camp-whatsapp-float:hover { background: #076c3b; }
+  .camp-whatsapp-float:focus-visible { outline: 3px solid var(--camp-night); outline-offset: 2px; }
+  body:has(dialog[open], [role="dialog"], .camp-nav-links[data-open="true"]) .camp-whatsapp-float {
+    visibility: hidden;
+  }
+
   .camp-footer {
     --camp-focus: var(--camp-lime);
     color: #d3ddd2;
@@ -810,6 +856,7 @@
     justify-content: space-between;
     gap: .5rem 1.5rem;
     padding-block: 1.15rem;
+    padding-inline-end: var(--camp-chat-clearance);
     border-block-start: 1px solid rgb(255 255 255 / .22);
   }
 
