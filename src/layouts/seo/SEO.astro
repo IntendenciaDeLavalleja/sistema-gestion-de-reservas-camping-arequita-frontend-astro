@@ -1,4 +1,6 @@
 ---
+import { campingAddress } from '../../data/campingAddress';
+
 /**
  * Componente SEO para gestionar metadatos, Open Graph y Twitter Cards.
  */
@@ -31,9 +33,7 @@ const schema = {
   "url": canonicalURL,
   "address": {
     "@type": "PostalAddress",
-    "addressLocality": "Minas",
-    "addressRegion": "Lavalleja",
-    "addressCountry": "UY"
+    ...campingAddress
   },
   "priceRange": "$$",
   "amenityFeature": [

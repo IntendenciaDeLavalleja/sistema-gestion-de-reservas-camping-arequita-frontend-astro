@@ -1,8 +1,12 @@
 import { useStore } from '@nanostores/react';
 import { MapPin, Phone, Mail, Heart } from 'lucide-react';
+import { campingAddress } from '../data/campingAddress';
 import { $language } from '../stores/language';
 import { t } from '../i18n/translations';
 import WhatsAppLink from './WhatsAppLink';
+
+const { streetAddress, addressLocality, addressRegion } = campingAddress;
+const mapQuery = encodeURIComponent(`Camping Arequita, ${streetAddress}, ${addressLocality}, ${addressRegion}, Uruguay`);
 
 export default function Footer({ logoSrc }: { logoSrc: string }) {
   const lang = useStore($language, { ssr: 'initial' });
@@ -41,7 +45,10 @@ export default function Footer({ logoSrc }: { logoSrc: string }) {
           <ul className="space-y-3">
             <li className="flex items-start gap-2">
               <MapPin size={16} aria-hidden="true" />
-              Ruta 8, Km 140, Lavalleja, Uruguay
+              <a href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noopener noreferrer">
+                {streetAddress}<br />
+                {addressRegion}, Uruguay
+              </a>
             </li>
             <li className="flex items-start gap-2">
               <Phone size={16} aria-hidden="true" />
@@ -59,7 +66,7 @@ export default function Footer({ logoSrc }: { logoSrc: string }) {
           <h2>{locationTitle}</h2>
           <iframe
             title={locationTitle + ' · Camping Arequita'}
-            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d26138.073721870174!2d-55.28!3d-34.31!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMzTCsDE4JzM2LjAiUyA1NcKwMTYnNDguMCJX!5e0!3m2!1ses!2suy!4v1600000000000"
+            src={`https://www.google.com/maps?q=${mapQuery}&output=embed`}
             className="h-36 w-full rounded-xl border-0"
             loading="lazy"
           />
