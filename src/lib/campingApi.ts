@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type { Accommodation, Testimonial } from '../data/accommodations';
 import type { Language } from '../stores/language';
-import { addDays, countNights, type StayDates } from './rentalDates';
+import { addDays, campingToday, countNights, validDay, type StayDates } from './rentalDates';
 
 // PUBLIC_API_URL is the canonical variable (e.g. https://api.campingarequita.uy/api).
 // PUBLIC_API_BASE_URL is kept for backward compatibility.
@@ -114,13 +114,47 @@ export interface ServiceAvailability {
   days: { date: string; available_units: number }[];
 }
 
+export interface BookingPolicy {
+  today: string;
+  last_checkout: string | null;
+  hold_hours: number | null;
+  version?: number;
+}
+
+interface Availability {
+  services: ServiceAvailability[];
+  policy: BookingPolicy;
+}
+
+function checkedPolicy(policy: BookingPolicy) {
+  if (!policy || !validDay(policy.today)
+    || (policy.last_checkout !== null && (!validDay(policy.last_checkout) || policy.last_checkout <= policy.today))
+    || (policy.hold_hours !== null && (!Number.isInteger(policy.hold_hours) || policy.hold_hours < 1))
+    || policy.version === undefined || !Number.isInteger(policy.version) || policy.version < 0) {
+    throw new Error('Plazos de reserva inválidos');
+  }
+  return policy;
+}
+
+export async function fetchBookingPolicy(signal: AbortSignal): Promise<BookingPolicy> {
+  try {
+    const { data } = await api.get<BookingPolicy>('/public/booking-policy', { signal, timeout: 12000 });
+    return checkedPolicy(data);
+  } catch (error) {
+    // Un backend anterior al despliegue de plazos solo tiene la ruta de disponibilidad.
+    if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error;
+    const start = campingToday();
+    return (await fetchAvailability({ start, end: addDays(start, 1) }, { lang: 'es', signal })).policy;
+  }
+}
+
 export async function fetchAvailability(dates: StayDates, options: {
   lang: Language;
   serviceId?: string;
   signal?: AbortSignal;
 }) {
   const { lang, serviceId, signal } = options;
-  const { data } = await api.get<{ start_date: string; end_date: string; services: ServiceAvailability[] }>('/public/availability', {
+  const { data } = await api.get<Availability & { start_date: string; end_date: string }>('/public/availability', {
     params: { start_date: dates.start, end_date: dates.end, service_id: serviceId, lang },
     signal, timeout: 12000,
   });
@@ -137,13 +171,17 @@ export async function fetchAvailability(dates: StayDates, options: {
       || Math.min(...service.days.map(day => day.available_units)) !== service.available_units)) {
     throw new Error('Respuesta de disponibilidad inválida');
   }
-  return data.services;
+  // Mientras se actualiza el backend anterior, la respuesta aún no incluye plazos.
+  const policy: BookingPolicy = data.policy === undefined
+    ? { today: campingToday(), last_checkout: null, hold_hours: 24 } : checkedPolicy(data.policy);
+  return { services: data.services, policy };
 }
 
 interface PreReservationRequest {
   request_id?: string;
   expected_rate?: number;
   expected_currency?: string;
+  expected_policy_version?: number;
   service_id: number;
   full_name: string;
   email: string;
@@ -162,7 +200,8 @@ export interface BookingReceipt {
   estimated_total: number;
   currency: string;
   code: string;
-  expires_at: string;
+  expires_at: string | null;
+  hold_hours?: number | null;
   email_sent: boolean;
   payment_phone: string;
   payment_email: string | null;
@@ -177,7 +216,7 @@ export const createPreReservation = async (data: PreReservationRequest) => {
 export function watchAvailability(
   dates: StayDates,
   options: { lang: Language; serviceId?: string },
-  onResult: (results: ServiceAvailability[]) => void,
+  onResult: (results: Availability) => void,
   onError: () => void,
 ) {
   return watchInventory(

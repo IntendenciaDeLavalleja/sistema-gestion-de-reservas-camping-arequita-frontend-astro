@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { rentalCopy } from '../i18n/rental';
-import { watchAvailability } from '../lib/campingApi';
+import { bookingWindowText, rentalCopy } from '../i18n/rental';
+import { fetchBookingPolicy, watchAvailability, watchInventory, type BookingPolicy } from '../lib/campingApi';
 import AvailabilityNotice from './AvailabilityNotice';
 import {
-  addDays, campingToday, countNights, formatDay, MAX_STAY_NIGHTS, monthStart, shiftMonth, weekday, type StayDates,
+  addDays, campingToday, countNights, EMPTY_STAY, formatDay, MAX_STAY_NIGHTS, monthStart, shiftMonth, weekday, type StayDates,
 } from '../lib/rentalDates';
 import type { Language } from '../stores/language';
 
@@ -14,15 +14,18 @@ type Props = {
   lang: Language;
   serviceId?: string;
   onCheckFailed?: (failed: boolean) => void;
+  onReady?: (ready: boolean) => void;
   onRetry?: () => void;
 };
 
 const weekRows = [0, 1, 2, 3, 4, 5];
 const weekdays = [0, 1, 2, 3, 4, 5, 6];
 
-export default function StayCalendar({ dates, onChange, lang, serviceId, onCheckFailed, onRetry }: Props) {
+export default function StayCalendar({ dates, onChange, lang, serviceId, onCheckFailed, onReady, onRetry }: Props) {
   const copy = rentalCopy[lang];
-  const [today] = useState(campingToday);
+  const [policy, setPolicy] = useState<BookingPolicy>();
+  const today = policy?.today ?? campingToday();
+  const lastCheckout = policy?.last_checkout;
   const [month, setMonth] = useState(() => monthStart(dates.start || today));
   const [focusDay, setFocusDay] = useState(() => dates.start || today);
   const [hoverDay, setHoverDay] = useState('');
@@ -34,16 +37,31 @@ export default function StayCalendar({ dates, onChange, lang, serviceId, onCheck
   const grid = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef(false);
   const calendarId = useId();
-  const visibleMonths = twoMonths ? [month, shiftMonth(month, 1)] : [month];
-  const endOfWindow = shiftMonth(month, twoMonths ? 2 : 1);
+  const nextMonth = shiftMonth(month, 1);
+  const visibleMonths = twoMonths && (!lastCheckout || nextMonth < lastCheckout) ? [month, nextMonth] : [month];
+  const endOfWindow = shiftMonth(month, visibleMonths.length);
   const choosingEnd = Boolean(dates.start && !dates.end);
   const browseStart = month < today ? today : month;
   const startOfQuery = choosingEnd && dates.start < browseStart ? dates.start : browseStart;
   const maximumEnd = addDays(startOfQuery, MAX_STAY_NIGHTS);
   const endOfQuery = endOfWindow > maximumEnd ? maximumEnd : endOfWindow;
-  const windowKey = serviceId + '/' + startOfQuery + '/' + endOfQuery;
-  const calendarLoading = serviceId && loadedWindow !== windowKey && failedWindow !== windowKey;
-  const calendarError = serviceId && failedWindow === windowKey;
+  const windowKey = serviceId ? serviceId + '/' + startOfQuery + '/' + endOfQuery : 'search';
+  const calendarLoading = loadedWindow !== windowKey && failedWindow !== windowKey;
+  const calendarError = failedWindow === windowKey;
+  const outside = Boolean(dates.start && (dates.start < today
+    || (lastCheckout && (dates.start >= lastCheckout || dates.end > lastCheckout))));
+
+  useEffect(() => {
+    if (outside) onChange(EMPTY_STAY);
+    if (month < monthStart(today) || (lastCheckout && month >= lastCheckout)) {
+      setMonth(monthStart(today));
+      setFocusDay(today);
+    }
+  }, [outside, onChange, month, today, lastCheckout]);
+
+  useEffect(() => {
+    onReady?.(!calendarLoading && !calendarError && !outside);
+  }, [calendarLoading, calendarError, outside, onReady]);
 
   useEffect(() => {
     onCheckFailed?.(Boolean(calendarError));
@@ -58,16 +76,22 @@ export default function StayCalendar({ dates, onChange, lang, serviceId, onCheck
   }, []);
 
   useEffect(() => {
+    if (serviceId) return;
+    return watchInventory(fetchBookingPolicy, policy => {
+      setPolicy(policy);
+      setLoadedWindow('search');
+      setFailedWindow('');
+    }, () => setFailedWindow('search'), true);
+  }, [serviceId]);
+
+  useEffect(() => {
     if (!serviceId) return;
-    return watchAvailability({ start: startOfQuery, end: endOfQuery }, { lang, serviceId }, ([service]) => {
-      if (!service) {
-        setFailedWindow(windowKey);
-        return;
-      }
+    return watchAvailability({ start: startOfQuery, end: endOfQuery }, { lang, serviceId }, ({ services: [service], policy }) => {
+      setPolicy(policy);
       setUnitsByDay(Object.fromEntries(service.days.map((day) => [day.date, day.available_units])));
+      setNoBookableUnits(service.bookable_units === 0);
       setLoadedWindow(windowKey);
       setFailedWindow('');
-      setNoBookableUnits(service.bookable_units === 0);
     }, () => setFailedWindow(windowKey));
   }, [endOfQuery, lang, serviceId, startOfQuery, windowKey]);
 
@@ -88,6 +112,7 @@ export default function StayCalendar({ dates, onChange, lang, serviceId, onCheck
 
   function available(day: string) {
     if (day < today || calendarLoading || calendarError) return false;
+    if (lastCheckout && (day > lastCheckout || (day === lastCheckout && !choosingEnd))) return false;
     if (choosingEnd && day > dates.start) {
       return serviceId ? day <= latestCheckout : countNights(dates.start, day) <= MAX_STAY_NIGHTS;
     }
@@ -96,8 +121,10 @@ export default function StayCalendar({ dates, onChange, lang, serviceId, onCheck
 
   function moveFocus(day: string) {
     if (day < today) day = today;
+    if (lastCheckout && day > lastCheckout) day = lastCheckout;
     if (day === focusDay) return;
-    if (day < month || day >= endOfWindow) setMonth(monthStart(day));
+    const night = day === lastCheckout ? addDays(day, -1) : day;
+    if (night < month || night >= endOfWindow) setMonth(monthStart(night));
     pendingFocus.current = true;
     setFocusDay(day);
   }
@@ -121,6 +148,7 @@ export default function StayCalendar({ dates, onChange, lang, serviceId, onCheck
 
   function changeMonth(offset: number) {
     const next = shiftMonth(month, offset);
+    if (lastCheckout && next >= lastCheckout) return;
     setMonth(next);
     setFocusDay(next < today ? today : next);
   }
@@ -146,17 +174,20 @@ export default function StayCalendar({ dates, onChange, lang, serviceId, onCheck
             disabled={month <= monthStart(today)} onClick={() => changeMonth(-1)}>
             <ChevronLeft size={19} aria-hidden="true" />
           </button>
-          <button type="button" className="rental-icon-button" aria-label={copy.nextMonth} onClick={() => changeMonth(1)}>
+          <button type="button" className="rental-icon-button" aria-label={copy.nextMonth}
+            disabled={calendarLoading || Boolean(lastCheckout && endOfWindow >= lastCheckout)} onClick={() => changeMonth(1)}>
             <ChevronRight size={19} aria-hidden="true" />
           </button>
         </div>
       </div>
+      {lastCheckout && <p role="status" className="rental-window">{bookingWindowText(lastCheckout, lang)}</p>}
       <div className="rental-months" data-columns={visibleMonths.length}>
         {visibleMonths.map((start) => {
           const monthEnd = shiftMonth(start, 1);
           const firstCell = addDays(start, -weekday(start));
           const labelId = calendarId + start;
-          const activeTabDay = focusDay >= month && focusDay < endOfWindow ? focusDay : month < today ? today : month;
+          const inView = focusDay >= month && (focusDay < endOfWindow || (focusDay === lastCheckout && focusDay === endOfWindow));
+          const activeTabDay = inView ? focusDay : month < today ? today : month;
           return (
             <div key={start}>
               <h2 id={labelId} className="rental-month-name" aria-live="polite">
@@ -180,16 +211,18 @@ export default function StayCalendar({ dates, onChange, lang, serviceId, onCheck
                     <tr key={week}>
                       {weekdays.map((weekdayIndex) => {
                         const day = addDays(firstCell, week * 7 + weekdayIndex);
-                        if (day < start || day >= monthEnd) return <td key={day} />;
+                        // El 1.º del mes cerrado completa la última semana solo como salida.
+                        const checkoutOnly = day === lastCheckout && day === monthEnd;
+                        if (day < start || (day >= monthEnd && !checkoutOnly)) return <td key={day} />;
                         const isStart = day === dates.start;
                         const isEnd = day === dates.end;
                         const selected = isStart || isEnd;
                         const rangeEnd = dates.end || hoverDay;
                         const isBetween = day > dates.start && day < rangeEnd;
                         const blocked = !available(day);
-                        const soldOut = !isEnd && unitsByDay[day] === 0 && blocked;
+                        const soldOut = !checkoutOnly && !isEnd && unitsByDay[day] === 0 && blocked;
                         const dayLabel = formatDay(day, lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-                        const dateLabel = isEnd ? dayLabel + ', ' + copy.end
+                        const dateLabel = checkoutOnly ? dayLabel + ', ' + copy.checkoutOnly : isEnd ? dayLabel + ', ' + copy.end
                           : isStart ? dayLabel + ', ' + copy.start : soldOut ? dayLabel + ', ' + copy.occupied : dayLabel;
                         return (
                           <td key={day} aria-selected={selected} data-range={isStart ? 'start' : isEnd ? 'end' : isBetween ? 'mid' : undefined}
@@ -205,7 +238,7 @@ export default function StayCalendar({ dates, onChange, lang, serviceId, onCheck
                                 if (event.pointerType === 'mouse' && choosingEnd) setHoverDay(!blocked && day > dates.start ? day : '');
                               }}
                             >
-                              {Number(day.slice(-2))}
+                              {checkoutOnly ? <span className="rental-checkout-only">1<small>{formatDay(day, lang, { month: 'short' })}</small></span> : Number(day.slice(-2))}
                             </button>
                           </td>
                         );

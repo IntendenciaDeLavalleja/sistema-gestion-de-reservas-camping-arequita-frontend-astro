@@ -35,6 +35,12 @@ export function formatDeadline(timestamp: string, lang: Language) {
   }).format(new Date(timestamp));
 }
 
+export function formatHours(hours: number, lang: Language) {
+  return new Intl.NumberFormat(locales[lang], {
+    style: 'unit', unit: 'hour', unitDisplay: 'long', useGrouping: false,
+  }).format(hours);
+}
+
 export function addDays(day: string, count: number) {
   return isoDay(new Date(calendarDate(day).getTime() + count * dayMilliseconds));
 }

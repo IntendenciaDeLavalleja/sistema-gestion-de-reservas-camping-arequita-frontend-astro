@@ -6,8 +6,8 @@ import { ArrowLeft, ArrowRight, CalendarDays, CircleCheck, Mail, Users, X } from
 import type { Accommodation } from '../data/accommodations';
 import { rentalCopy } from '../i18n/rental';
 import { t } from '../i18n/translations';
-import { createPreReservation, watchAvailability, isReservationConflict, type BookingReceipt, type ServiceAvailability } from '../lib/campingApi';
-import { campingToday, countNights, EMPTY_STAY, formatDay, formatDeadline, formatPrice, MAX_STAY_NIGHTS, type StayDates } from '../lib/rentalDates';
+import { createPreReservation, watchAvailability, isReservationConflict, type BookingPolicy, type BookingReceipt, type ServiceAvailability } from '../lib/campingApi';
+import { campingToday, countNights, EMPTY_STAY, formatDay, formatDeadline, formatHours, formatPrice, MAX_STAY_NIGHTS, type StayDates } from '../lib/rentalDates';
 import type { Language } from '../stores/language';
 import StayCalendar from './StayCalendar';
 import WhatsAppLink from './WhatsAppLink';
@@ -32,7 +32,7 @@ type Props = {
   onClose: () => void;
 };
 
-type QuoteState = { key: string; result?: ServiceAvailability; error?: true };
+type QuoteState = { key: string; result?: ServiceAvailability; policy?: BookingPolicy; error?: true };
 
 export default function ReservationDialog({ accommodation, lang, initialDates = EMPTY_STAY, onClose }: Props) {
   const copy = rentalCopy[lang];
@@ -61,7 +61,9 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
   const maxGuests = rate?.capacity ?? accommodation.capacity;
   const guestCount = Number(guests);
   const validGuests = Number.isInteger(guestCount) && guestCount >= 1 && guestCount <= maxGuests;
-  const canContinue = !calendarOffline && hasRange && Boolean(rate && rate.available_units > 0) && validGuests;
+  const withinWindow = quote?.policy && dates.start >= quote.policy.today
+    && (!quote.policy.last_checkout || dates.end <= quote.policy.last_checkout);
+  const canContinue = !calendarOffline && hasRange && withinWindow && Boolean(rate && rate.available_units > 0) && validGuests;
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -75,7 +77,7 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
   useEffect(() => {
     if (!hasRange || step !== 'dates') return;
     return watchAvailability(dates, { lang, serviceId: accommodation.id },
-      ([result]) => setQuoteState(result ? { key: quoteKey, result } : { key: quoteKey, error: true }),
+      ({ services: [result], policy }) => setQuoteState(result ? { key: quoteKey, result, policy } : { key: quoteKey, error: true }),
       () => setQuoteState({ key: quoteKey, error: true }),
     );
   }, [accommodation.id, dates, hasRange, lang, quoteKey, step]);
@@ -91,6 +93,7 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
     try {
       const payload = {
         expected_rate: rate?.price, expected_currency: rate?.currency,
+        expected_policy_version: quote?.policy?.version,
         service_id: Number(accommodation.id), full_name: contact.full_name, email: contact.email,
         phone: contact.phone, guests: guestCount, check_in: dates.start, check_out: dates.end, notes: contact.notes, lang,
       };
@@ -156,7 +159,9 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
             <strong className="rental-receipt-code">{receipt.code}</strong>
             {typeof receipt.estimated_total === 'number' && <p>{copy.estimate} · {formatPrice(receipt.estimated_total, receipt.currency, lang)}</p>}
             <p>{accommodation.name} · {formatDay(dates.start, lang, { dateStyle: 'medium' })} – {formatDay(dates.end, lang, { dateStyle: 'medium' })}</p>
-            <p className="rental-deadline">{copy.deadline.replace('{time}', formatDeadline(receipt.expires_at, lang))}</p>
+            <p className="rental-deadline">{receipt.expires_at
+              ? copy.deadline.replace('{time}', formatDeadline(receipt.expires_at, lang))
+              : copy.noExpiry}</p>
             <p>{receipt.email_sent ? copy.sentHint.replace('{email}', receipt.email) : copy.mailFailed}</p>
             <p>{copy.instructions} <a href={'tel:' + receipt.payment_phone.replaceAll(' ', '')}>{receipt.payment_phone}</a>.</p>
             <div className="grid justify-items-start gap-2">
@@ -193,7 +198,11 @@ export default function ReservationDialog({ accommodation, lang, initialDates = 
 
               {step === 'contact' && (
                 <form id={id + '-contact'} onSubmit={handleSubmit(submit)} noValidate className="rental-contact-form">
-                  <p className="rental-caption">{copy.contactHint}</p>
+                  <p className="rental-caption">
+                    <strong>{quote?.policy?.hold_hours
+                      ? copy.hold.replace('{hours}', formatHours(quote.policy.hold_hours, lang))
+                      : copy.noExpiry}</strong>{' '}{copy.contactHint}
+                  </p>
                   <div className="rental-contact-fields">
                     {contactFields.map(({ name, label, type, autoComplete, error }) => (
                       <div key={name} className="rental-field">

@@ -1,6 +1,8 @@
 # Camping Arequita · Frontend
 
-Portal público del Camping Arequita en Astro y React. Consulta el catálogo y la disponibilidad por noche. Las pre-reservas retienen cupo durante 24 horas y Recepción confirma el pago.
+Portal público del Camping Arequita en Astro y React. Consulta el catálogo y la disponibilidad por noche. Recepción confirma el pago. En **Reservas → Plazos de reservas** se pueden configurar las horas de retención del cupo o desactivar el vencimiento automático. El valor inicial es de 24 horas. Cada pre-reserva conserva su plazo original.
+
+El calendario web admite un límite de meses adicionales al actual, según la fecha de Uruguay. Con 0 se habilita solo el mes en curso. El primer día del mes siguiente al último habilitado se admite únicamente como salida. Por defecto el calendario queda abierto sin límite. El backend valida las fechas al reservar.
 
 ## Desarrollo
 

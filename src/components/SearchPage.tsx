@@ -8,7 +8,7 @@ import type { AccommodationType } from '../data/accommodations';
 import type { Accommodation } from '../data/accommodations';
 import { watchAvailability, watchInventory, fetchServices, type ServiceAvailability } from '../lib/campingApi';
 import { campingToday, countNights, EMPTY_STAY, formatDay, MAX_STAY_NIGHTS, validDay, type StayDates } from '../lib/rentalDates';
-import { rentalCopy } from '../i18n/rental';
+import { bookingWindowText, rentalCopy } from '../i18n/rental';
 import AccommodationCard from './AccommodationCard';
 import StayCalendar from './StayCalendar';
 import AvailabilityNotice from './AvailabilityNotice';
@@ -31,7 +31,9 @@ export default function SearchPage() {
   const [dates, setDates] = useState<StayDates>(EMPTY_STAY);
   const [draftDates, setDraftDates] = useState<StayDates>(EMPTY_STAY);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [availability, setAvailability] = useState<{ key: string; results?: ServiceAvailability[] }>();
+  const [calendarReady, setCalendarReady] = useState(false);
+  const [calendarAttempt, setCalendarAttempt] = useState(0);
+  const [availability, setAvailability] = useState<{ key: string; results?: ServiceAvailability[]; lastCheckout?: string | null }>();
   const [availabilityRetry, setAvailabilityRetry] = useState(0);
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export default function SearchPage() {
   useEffect(() => {
     if (!dates.end) return;
     return watchAvailability(dates, { lang },
-      results => setAvailability({ key: availabilityKey, results }),
+      ({ services: results, policy }) => setAvailability({ key: availabilityKey, results, lastCheckout: policy.last_checkout }),
       () => setAvailability({ key: availabilityKey }),
     );
   }, [availabilityKey, dates, lang]);
@@ -200,6 +202,7 @@ export default function SearchPage() {
             <button type="button" aria-haspopup="dialog" className="rental-text-button rental-search-trigger"
               onClick={() => {
                 setDraftDates(dates);
+                setCalendarReady(false);
                 setCalendarOpen(true);
                 datesDialog.current?.showModal();
               }}>
@@ -296,6 +299,8 @@ export default function SearchPage() {
           <div className="rental-search-status" role="status">
             <p>{copy.checking}</p>
           </div>
+        ) : openSlots?.lastCheckout && dates.end > openSlots.lastCheckout ? (
+          <p className="rental-search-status" role="status">{bookingWindowText(openSlots.lastCheckout, lang)}</p>
         ) : <>
         {dates.end && !openSlots?.results && (
           <AvailabilityNotice lang={lang} showCatalog onRetry={() => setAvailabilityRetry(value => value + 1)} />
@@ -353,11 +358,12 @@ export default function SearchPage() {
             onClick={() => datesDialog.current?.close()}><X size={20} aria-hidden="true" /></button>
         </header>
         <div className="rental-dialog-content">
-          {calendarOpen && <StayCalendar dates={draftDates} onChange={setDraftDates} lang={lang} />}
+          {calendarOpen && <StayCalendar key={calendarAttempt} dates={draftDates} onChange={setDraftDates} lang={lang}
+            onReady={setCalendarReady} onRetry={() => setCalendarAttempt(value => value + 1)} />}
         </div>
         <footer className="rental-dialog-actions">
           <button type="button" className="rental-text-button" onClick={() => setDraftDates(EMPTY_STAY)} disabled={!draftDates.start}>{copy.clear}</button>
-          <button type="button" className="rental-primary" disabled={!draftDates.end} onClick={() => applyDates(draftDates)}>{copy.apply}</button>
+          <button type="button" className="rental-primary" disabled={!calendarReady || !draftDates.end} onClick={() => applyDates(draftDates)}>{copy.apply}</button>
         </footer>
       </dialog>
     </div>

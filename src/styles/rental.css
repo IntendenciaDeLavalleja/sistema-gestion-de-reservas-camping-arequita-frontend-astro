@@ -159,6 +159,9 @@
 .rental-text-button:disabled { opacity: .55; cursor: default; }
 
 .rental-caption { color: var(--camp-muted); font-size: .9rem; }
+.rental-window { padding: .6rem .8rem; margin-block: .45rem; border-radius: .75rem; background: var(--camp-tint); color: var(--camp-ink); font-size: .85rem; line-height: 1.45; }
+.rental-checkout-only { display: grid; line-height: 1.05; }
+.rental-checkout-only small { font-size: .67rem; font-weight: 600; }
 .rental-month-name { font-size: 1.05rem; font-weight: 720; }
 .rental-month-name::first-letter { text-transform: uppercase; }
 
