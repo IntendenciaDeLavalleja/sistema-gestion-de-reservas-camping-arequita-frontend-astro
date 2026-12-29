@@ -4,6 +4,10 @@ Portal público del Camping Arequita en Astro y React. Consulta el catálogo y l
 
 El calendario web admite un límite de meses adicionales al actual, según la fecha de Uruguay. Con 0 se habilita solo el mes en curso. El primer día del mes siguiente al último habilitado se admite únicamente como salida. Por defecto el calendario queda abierto sin límite. El backend valida las fechas al reservar.
 
+## Novedades de portada
+
+Desde **Más opciones → Novedades** se gestiona un único banner entre la portada y Alojamientos. La web elige la imagen de celular (800 × 400 px) hasta 767 px de ancho y la de escritorio (1920 × 480 px) desde 768 px. El banner lleva a `/novedades/`, donde se muestra la nota completa. Sin publicación, el banner se oculta. Consultá el [manual del panel](https://github.com/IntendenciaDeLavalleja/sistema-gestion-de-reservas-camping-arequita-backend-flask/blob/main/Manual%20De%20Administrador.md#publicar-una-novedad) y el [despliegue con la migración aditiva `9d73ac1be602`](https://github.com/IntendenciaDeLavalleja/sistema-gestion-de-reservas-camping-arequita-backend-flask#novedades-de-portada).
+
 ## Desarrollo
 
 Usá Node.js 24 LTS e instalá las dependencias del archivo de bloqueo.

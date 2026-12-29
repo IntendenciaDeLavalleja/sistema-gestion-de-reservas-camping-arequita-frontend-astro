@@ -24,6 +24,39 @@ function resolveImageUrl(source: string) {
   return source;
 }
 
+export interface NewsOperation {
+  insert: string;
+  attributes?: {
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    link?: string;
+    header?: 2 | 3;
+    blockquote?: boolean;
+    list?: 'bullet' | 'ordered';
+  };
+}
+
+export interface CampingNews {
+  title: string;
+  desktop_url: string;
+  mobile_url: string;
+  content?: NewsOperation[];
+  published_at?: string;
+}
+
+export async function fetchNews(article: boolean, signal: AbortSignal): Promise<CampingNews | null> {
+  const { data } = await api.get<CampingNews | null>(article ? '/public/news' : '/public/news/banner', {
+    signal, timeout: 10000,
+  });
+  if (!data) return null;
+  if (!data.title || !data.desktop_url || !data.mobile_url ||
+    (article && (!data.published_at || !Array.isArray(data.content)))) {
+    throw new Error('Novedad incompleta');
+  }
+  return { ...data, desktop_url: resolveImageUrl(data.desktop_url), mobile_url: resolveImageUrl(data.mobile_url) };
+}
+
 export const fetchHeroImages = async (): Promise<string[]> => {
   try {
     const response = await api.get<string[]>('/public/hero-images');

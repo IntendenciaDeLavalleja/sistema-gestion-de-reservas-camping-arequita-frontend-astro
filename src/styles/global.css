@@ -72,6 +72,12 @@
     html {
       scroll-behavior: smooth;
     }
+
+    /* El menú ya alinea la sección cuando cargan el banner y los alojamientos.
+       Una animación nativa simultánea puede desplazar el título bajo la barra. */
+    html:has(#main-content section:target) {
+      scroll-behavior: auto;
+    }
   }
 }
 
